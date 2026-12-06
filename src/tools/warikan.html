@@ -1,0 +1,14 @@
+<div class="tool">
+<label>合計 <input id="t" type="number" value="25800">円</label>
+<label>人数 <input id="n" type="number" value="6" min="1"></label>
+<label>多めに払う人 <input id="k" type="number" value="0" min="0">人（+<input id="x" type="number" value="1000">円ずつ）</label>
+<label>単位 <select id="u"><option value="1">1円</option><option value="10">10円</option><option value="100" selected>100円</option><option value="1000">1000円</option></select>で切り上げ</label>
+<table class="res"><tr><th>通常の人</th><td id="a"></td></tr><tr><th>多めの人</th><td id="b"></td></tr><tr><th>集めた合計／余り</th><td id="c"></td></tr></table>
+</div>
+<script>
+function u(){const t=+$('t').value,n=+$('n').value,k=Math.min(+$('k').value,n),x=+$('x').value,m=+$('u').value;
+const base=Math.ceil((t-k*x)/n/m)*m,big=base+x,sum=base*(n-k)+big*k;
+$('a').textContent=yen(base);$('b').textContent=k?yen(big):'—';$('c').textContent=yen(sum)+'／'+yen(sum-t);}
+['t','n','k','x','u'].forEach(i=>$(i).addEventListener('input',u));u();
+</script>
+<h2>使い方</h2><p>飲み会や旅行の精算に。幹事や上司が多めに払う「傾斜割り勘」にも対応しています。</p>

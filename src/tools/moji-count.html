@@ -1,0 +1,22 @@
+<div class="tool">
+<textarea id="t" rows="10" placeholder="ここに文章を貼り付けてください"></textarea>
+<table class="res">
+<tr><th>文字数（すべて）</th><td id="a">0</td></tr>
+<tr><th>スペース・改行を除く</th><td id="b">0</td></tr>
+<tr><th>行数</th><td id="c">0</td></tr>
+<tr><th>原稿用紙（400字）換算</th><td id="d">0枚</td></tr>
+<tr><th>バイト数（UTF-8）</th><td id="e">0</td></tr>
+</table>
+</div>
+<script>
+const t=document.getElementById('t');
+function u(){const s=t.value;const n=[...s].length;
+$('a').textContent=n;$('b').textContent=[...s.replace(/[\s　]/g,'')].length;
+$('c').textContent=s?s.split(/\n/).length:0;$('d').textContent=Math.ceil(n/400)+'枚';
+$('e').textContent=new TextEncoder().encode(s).length;}
+t.addEventListener('input',u);
+</script>
+<h2>使い方</h2>
+<p>入力欄に文章を貼り付けるだけで、文字数がリアルタイムに表示されます。レポート、ES（エントリーシート）、SNS投稿、ブログ記事の文字数チェックに使えます。入力した文章はどこにも送信されません。</p>
+<h2>よくある文字数の目安</h2>
+<ul><li>X（旧Twitter）：全角140文字</li><li>原稿用紙1枚：400字</li><li>エントリーシートの自己PR：300〜400字が多い</li></ul>

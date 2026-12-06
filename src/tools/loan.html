@@ -1,0 +1,12 @@
+<div class="tool">
+<label>借入額 <input id="p" type="number" value="3000">万円</label>
+<label>年利 <input id="r" type="number" value="1.5" step="0.01">%</label>
+<label>期間 <input id="y" type="number" value="35">年</label>
+<table class="res"><tr><th>毎月の返済額</th><td id="a"></td></tr><tr><th>総返済額</th><td id="b"></td></tr><tr><th>利息の合計</th><td id="c"></td></tr></table>
+</div>
+<script>
+function u(){const P=$('p').value*1e4,i=$('r').value/1200,n=$('y').value*12;
+const m=i?P*i/(1-Math.pow(1+i,-n)):P/n;$('a').textContent=yen(Math.round(m));$('b').textContent=yen(Math.round(m*n));$('c').textContent=yen(Math.round(m*n-P));}
+['p','r','y'].forEach(i=>$(i).addEventListener('input',u));u();
+</script>
+<h2>元利均等返済とは</h2><p>毎月の返済額（元金＋利息）が一定になる返済方法で、住宅ローンで最も一般的です。ボーナス払いや諸費用は含みません。実際の返済額は金融機関にご確認ください。</p>

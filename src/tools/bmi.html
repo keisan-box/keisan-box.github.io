@@ -1,0 +1,11 @@
+<div class="tool">
+<label>身長 <input id="h" type="number" value="170">cm</label><label>体重 <input id="w" type="number" value="65">kg</label>
+<table class="res"><tr><th>BMI</th><td id="a"></td></tr><tr><th>判定</th><td id="b"></td></tr><tr><th>標準体重（BMI22）</th><td id="c"></td></tr></table>
+</div>
+<script>
+function u(){const h=$('h').value/100,w=+$('w').value,b=w/h/h;$('a').textContent=b.toFixed(1);
+$('b').textContent=b<18.5?'低体重':b<25?'普通体重':b<30?'肥満（1度）':b<35?'肥満（2度）':b<40?'肥満（3度）':'肥満（4度）';
+$('c').textContent=(22*h*h).toFixed(1)+'kg';}
+['h','w'].forEach(i=>$(i).addEventListener('input',u));u();
+</script>
+<h2>BMIの計算式</h2><p>BMI ＝ 体重(kg) ÷ 身長(m) ÷ 身長(m)。日本肥満学会では25以上を肥満としています。医学的な診断ではありません。</p>

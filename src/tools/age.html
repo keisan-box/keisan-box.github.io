@@ -1,0 +1,17 @@
+<div class="tool">
+<label>生年月日 <input id="b" type="date" value="1990-04-01"></label>
+<label>基準日 <input id="d" type="date"></label>
+<table class="res"><tr><th>満年齢</th><td id="a"></td></tr><tr><th>数え年</th><td id="k"></td></tr><tr><th>生まれてからの日数</th><td id="n"></td></tr><tr><th>次の誕生日まで</th><td id="x"></td></tr></table>
+</div>
+<script>
+$('d').value=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+function u(){const b=new Date($('b').value),d=new Date($('d').value);if(isNaN(b)||isNaN(d))return;
+let a=d.getFullYear()-b.getFullYear();if(d.getMonth()<b.getMonth()||(d.getMonth()==b.getMonth()&&d.getDate()<b.getDate()))a--;
+$('a').textContent=a+'歳';$('k').textContent=(d.getFullYear()-b.getFullYear()+1)+'歳';
+$('n').textContent=Math.floor((d-b)/864e5).toLocaleString()+'日';
+let nx=new Date(d.getFullYear(),b.getMonth(),b.getDate());if(nx<d)nx.setFullYear(nx.getFullYear()+1);
+$('x').textContent=Math.round((nx-d)/864e5)+'日';}
+['b','d'].forEach(i=>$(i).addEventListener('input',u));u();
+</script>
+<h2>満年齢と数え年の違い</h2>
+<p>満年齢は生まれた日を0歳とし、誕生日ごとに1歳加えます。数え年は生まれた年を1歳とし、元日ごとに1歳加える数え方で、厄年や七五三などで使われます。</p>

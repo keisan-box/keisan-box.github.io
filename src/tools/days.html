@@ -1,0 +1,20 @@
+<div class="tool">
+<h3>2つの日付の間</h3>
+<label>開始 <input id="s" type="date"></label><label>終了 <input id="e" type="date"></label>
+<table class="res"><tr><th>日数</th><td id="r1"></td></tr><tr><th>初日を含めると</th><td id="r2"></td></tr><tr><th>営業日（土日除く）</th><td id="r3"></td></tr></table>
+<h3>○日後・○日前</h3>
+<label>基準日 <input id="b" type="date"></label><label><input id="n" type="number" value="100">日後（マイナスで前）</label>
+<p class="big" id="r4"></p>
+</div>
+<script>
+const today=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);$('s').value=$('b').value=today;
+const t=new Date();t.setDate(t.getDate()+30);$('e').value=new Date(t-t.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const W='日月火水木金土';
+function u(){const s=new Date($('s').value),e=new Date($('e').value);if(!isNaN(s)&&!isNaN(e)){const d=Math.round((e-s)/864e5);
+$('r1').textContent=d+'日';$('r2').textContent=(d+(d>=0?1:-1))+'日';let c=0,x=new Date(s);const st=d>=0?1:-1;
+for(let i=0;i<Math.abs(d);i++){x.setDate(x.getDate()+st);if(x.getDay()%6)c++;}$('r3').textContent=c+'日';}
+const b=new Date($('b').value);if(!isNaN(b)){b.setDate(b.getDate()+ +$('n').value);$('r4').textContent=b.getFullYear()+'年'+(b.getMonth()+1)+'月'+b.getDate()+'日（'+W[b.getDay()]+'）';}}
+['s','e','b','n'].forEach(i=>$(i).addEventListener('input',u));u();
+</script>
+<h2>使いどころ</h2>
+<p>締め切りまでの残り日数、記念日（付き合って100日など）、支払期日、賞味期限の確認に便利です。営業日は土日のみを除外しており、祝日は含まれます。</p>

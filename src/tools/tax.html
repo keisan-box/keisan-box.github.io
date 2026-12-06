@@ -1,0 +1,15 @@
+<div class="tool">
+<label>金額 <input id="p" type="number" value="1000">円</label>
+<label>税率 <select id="r"><option value="10">10%（標準）</option><option value="8">8%（軽減税率）</option></select></label>
+<label>端数 <select id="m"><option value="floor">切り捨て</option><option value="round">四捨五入</option><option value="ceil">切り上げ</option></select></label>
+<table class="res"><tr><th>税抜→税込</th><td id="a"></td></tr><tr><th>うち消費税</th><td id="b"></td></tr><tr><th>税込→税抜</th><td id="c"></td></tr><tr><th>うち消費税</th><td id="d"></td></tr></table>
+</div>
+<script>
+function u(){const p=+$('p').value,r=+$('r').value/100,f=Math[$('m').value];
+const a=f(p*(1+r)),c=f(p/(1+r));$('a').textContent=yen(a);$('b').textContent=yen(a-p);$('c').textContent=yen(c);$('d').textContent=yen(p-c);}
+['p','r','m'].forEach(i=>$(i).addEventListener('input',u));u();
+</script>
+<h2>軽減税率8%の対象</h2>
+<p>酒類・外食を除く飲食料品と、定期購読契約の新聞（週2回以上発行）が対象です。テイクアウトは8%、店内飲食は10%になります。</p>
+<h2>計算式</h2>
+<p>税込価格 = 税抜価格 × 1.10（軽減税率は1.08）／税抜価格 = 税込価格 ÷ 1.10</p>

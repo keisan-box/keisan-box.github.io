@@ -1,0 +1,14 @@
+<div class="tool">
+<p><input id="a1" type="number" value="30"> は <input id="b1" type="number" value="120"> の <b id="r1"></b></p>
+<p><input id="a2" type="number" value="5000"> の <input id="b2" type="number" value="15">% は <b id="r2"></b></p>
+<p><input id="a3" type="number" value="3980">円の <input id="b3" type="number" value="20">%引きは <b id="r3"></b></p>
+<p><input id="a4" type="number" value="800"> から <input id="b4" type="number" value="1000"> への増減率は <b id="r4"></b></p>
+</div>
+<script>
+const v=i=>+$(i).value,f=x=>isFinite(x)?(+x.toFixed(2)).toLocaleString():'—';
+function u(){$('r1').textContent=f(v('a1')/v('b1')*100)+'%';$('r2').textContent=f(v('a2')*v('b2')/100);
+$('r3').textContent=f(v('a3')*(1-v('b3')/100))+'円';const g=(v('b4')-v('a4'))/v('a4')*100;$('r4').textContent=(g>0?'+':'')+f(g)+'%';}
+document.querySelectorAll('input').forEach(e=>e.addEventListener('input',u));u();
+</script>
+<h2>割合の基本</h2>
+<p>割合（%）＝ 比べる量 ÷ もとにする量 × 100。「2割引き」は20%引き、「3割」は30%です。</p>
