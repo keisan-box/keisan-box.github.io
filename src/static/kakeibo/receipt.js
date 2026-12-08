@@ -29,30 +29,55 @@ function norm(s) {
  return s.replace(/[０-９Ａ-Ｚａ-ｚ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
   .replace(/[￥¥\\]/g, '¥').replace(/(\d)\s*([,.])\s*(\d{3})(?!\d)/g, '$1,$3').replace(/[，､]/g, ',').replace(/[．]/g, '.').replace(/(^|\s)[－ー−‐-]\s*(?=¥?\d)/g, '$1-').replace(/¥\s*[－ー−‐]\s*(?=\d)/g, '-')
   .replace(/　/g, ' ').replace(/[ \t]+/g, ' ').trim()
+  .replace(/(^|\s|¥)(\d{1,3}) (\d{3})$/, '$1$2,$3')
   .replace(/\s[半羊世間辛芋羊早]\s?(?=-?\d[\d,]*\s*$)/, ' ¥');
 }
 const toNum = s => parseInt(String(s).replace(/[^\d]/g, ''), 10);
 
+// OCRが数字を英字に読み違えやすいものを直す（Z→2, O→0 など）
+const fixDigits = t => t.replace(/[ZzOoDQIl|!SsBbG]/g, c => ({ Z: 2, z: 2, O: 0, o: 0, D: 0, Q: 0, I: 1, l: 1, '|': 1, '!': 1, S: 5, s: 5, B: 8, b: 6, G: 6 })[c]);
+const DG = '[0-9ZzOoDIlSsBb]';
 function findDate(lines) {
+ const ymd = new RegExp(`(${DG}{4})\\s*年\\s*(${DG}{1,2})\\s*月\\s*(${DG}{1,2})\\s*日|(20${DG}{2})\\s*[\\/.\\-]\\s*(${DG}{1,2})\\s*[\\/.\\-]\\s*(${DG}{1,2})`);
  for (const l of lines) {
-  let m = l.match(/(20\d{2})\s*[年\/.\-]\s*(\d{1,2})\s*[月\/.\-]\s*(\d{1,2})/);
-  if (!m) { const w = l.match(/R\s*0?(\d{1,2})\s*[年\/.\-]\s*(\d{1,2})\s*[月\/.\-]\s*(\d{1,2})|令和\s*(\d{1,2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})/);
-   if (w) m = [0, 2018 + +(w[1] || w[4]), w[2] || w[5], w[3] || w[6]]; }
-  if (m) { const y = +m[1], mo = +m[2], d = +m[3]; if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`; }
+  let m = l.match(ymd), y, mo, d;
+  if (m) { y = +fixDigits(m[1] || m[4]); mo = +fixDigits(m[2] || m[5]); d = +fixDigits(m[3] || m[6]); }
+  else { const w = l.match(/R\s*0?(\d{1,2})\s*[年\/.\-]\s*(\d{1,2})\s*[月\/.\-]\s*(\d{1,2})|令和\s*(\d{1,2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})/);
+   if (w) { y = 2018 + +(w[1] || w[4]); mo = +(w[2] || w[5]); d = +(w[3] || w[6]); } }
+  if (y >= 2000 && y < 2100 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+   // 曜日が書いてあれば、日付の読み違い（6→5 など）を曜日で直す
+   const wk = (l.slice(m ? m.index : 0).match(/[(（]\s*([日月火水木金土])\s*[)）]/) || [])[1];
+   if (wk) { const W = '日月火水木金土', ok = dd => new Date(y, mo - 1, dd).getDay() === W.indexOf(wk) && new Date(y, mo - 1, dd).getMonth() === mo - 1;
+    if (!ok(d)) { const alt = [{5:6,6:5,3:8,8:3,1:7,7:1,0:8,9:8}[d % 10]].map(x => x === undefined ? null : d - d % 10 + x).concat([d + 1, d - 1]).find(dd => dd && ok(dd)); if (alt) d = alt; } }
+   return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  }
  }
  return '';
 }
+// よくあるお店（ロゴは文字として読めないことが多いので、本文の社名やアプリ名からも探す）
+const CHAINS = [['セブン-イレブン', /セブン.?イレブン|7.?ELEVEN/i], ['ファミリーマート', /ファミリーマート|FamilyMart/i], ['ローソン', /ローソン|LAWSON/i], ['ミニストップ', /ミニストップ/],
+ ['ヤオコー', /ヤオ.?コー|YAOKO|MARKETPLACE/i], ['イオン', /イオン|AEON/i], ['西友', /西友|SEIYU/i], ['イトーヨーカドー', /ヨーカドー/], ['ライフ', /ライフコーポ/], ['マルエツ', /マルエツ/], ['サミット', /サミットストア/], ['ベルク', /ベルク/], ['業務スーパー', /業務スーパー/], ['オーケー', /オーケー株式|OK\s*STORE/i], ['成城石井', /成城石井/], ['まいばすけっと', /まいばすけっと/],
+ ['マクドナルド', /マクドナルド|クドナルド|マクドナル|McDonald/i], ['ほっともっと', /ほっともっと|Hotto\s*Motto/i], ['すき家', /すき家/], ['吉野家', /吉野家/], ['松屋', /松屋フーズ|松屋/], ['ガスト', /ガスト|すかいらーく/], ['サイゼリヤ', /サイゼリヤ/], ['スターバックス', /スターバックス|STARBUCKS/i], ['ドトール', /ドトール/], ['ケンタッキー', /ケンタッキー|KFC/],
+ ['マツモトキヨシ', /マツモトキヨシ|マツキヨ/], ['ウエルシア', /ウエルシア/], ['スギ薬局', /スギ薬局/], ['ツルハ', /ツルハ/], ['サンドラッグ', /サンドラッグ/], ['ココカラファイン', /ココカラ/], ['クリエイト', /クリエイトSD/],
+ ['ダイソー', /ダイソー|DAISO/i], ['セリア', /セリア|Seria/i], ['ニトリ', /ニトリ/], ['カインズ', /カインズ/], ['ユニクロ', /ユニクロ|UNIQLO/i], ['無印良品', /無印良品|良品計画/]];
 function findStore(lines) {
+ const all = lines.join('\n').replace(/ /g, ''), chain = (CHAINS.find(([, re]) => re.test(all)) || [''])[0];
+ let branch = '';
+ for (const l of lines.slice(0, 15)) { const m = l.replace(/\s/g, '').match(/([^\s:：'’*＊。、,]{1,8}店)(?![舗長員])/); if (m && !/本店舗|店舗コード|販売店|当店|お店/.test(m[1])) { branch = m[1].replace(/^(ご利用店舗|店舗名?|利用店)/, ''); break; } }
+ if (chain) return (chain + ' ' + (branch && !branch.includes(chain) ? branch : '')).trim();
+ if (branch) return branch;
  for (const l of lines.slice(0, 6)) {
   const s = l.replace(/[^\p{L}\p{N}&・ー\- ]/gu, '').trim();
-  if (s.length < 2 || /^\d/.test(s) || SKIP.test(s) || /(20\d{2}|年|月|日|時|店長|〒|都|道|府|県|市|区|町|丁目)/.test(s) && !/店$/.test(s)) continue;
-  if (/^(領収書|レシート|いらっしゃいませ|毎度ありがとう)/.test(s)) continue;
+  if (s.length < 2 || /^\d/.test(s) || SKIP.test(s) || /(20\d{2}|年|月|日|時|店長|〒|都|道|府|県|市|区|町|丁目)/.test(s)) continue;
+  if (/^(領収|レシート|いらっしゃいませ|毎度ありがとう|納品書)/.test(s)) continue;
+  if ((s.match(/[\p{sc=Han}\p{sc=Katakana}\p{sc=Hiragana}]/gu) || []).length < 2) continue;
+  if ((s.match(/[\p{sc=Han}\p{sc=Katakana}\p{sc=Hiragana}]/gu) || []).length < 3) continue;
   return s.slice(0, 30);
  }
  return '';
 }
 function cleanName(n) {
- return n.replace(/\s*¥.*$/, '').replace(/^[\d\s*※#\-:.]+/, '').replace(/[*※軽外内税8%]+$/,'').replace(/\s+(\d+\s*(個|点|コ|x|X|×)\s*)?(@\s*\d+)?\s*$/,'').replace(/\s{2,}/g,' ').trim();
+ return n.replace(/^\s*[\dUOoIl\]]{1,3}\s*[*xX%«+]+\s*[*xX%«+]?/, '').replace(/\s*[*@]\s*¥?\d+\s*(\d+\s*[コ個点])?\s*$/, '').replace(/\s*¥.*$/, '').replace(/^[\d\s*※#\-:.]+/, '').replace(/[*※軽外内税8%]+$/,'').replace(/\s+(\d+\s*(個|点|コ|x|X|×)\s*)?(@\s*\d+)?\s*$/,'').replace(/\s{2,}/g,' ').trim();
 }
 const SMALL = s => s.replace(/[ァィゥェォッャュョヮ]/g, c => 'アイウエオツヤユヨワ'['ァィゥェォッャュョヮ'.indexOf(c)]);
 const hit = (re, s) => re.test(s) || new RegExp(SMALL(re.source), re.flags).test(SMALL(s));
@@ -65,28 +90,50 @@ function categoryOf(name, store, learn) {
  for (const [c, re] of ITEM_RULES) if (c !== '食費' && hit(re, name)) return c;
  return '食費';
 }
+// 行末の金額を取り出す。yenOnly のときは「¥」付きの数字だけを金額とみなす
+function priceOf(l, yenOnly) {
+ let m = l.match(new RegExp(`^(.*?)\\s*(-)?\\s*[¥]\\s*(-)?\\s*(${DG}{1,3}(?:,${DG}{3})+|${DG}{1,6})\\s*[*※軽外内税]?\\s*$`));
+ if (!m && !yenOnly) m = l.match(/^(.*?)\s*(-)?\s*()(\d{1,3}(?:,\d{3})+|\d{2,6})\s*[*※軽外内税]?\s*$/);
+ if (!m) return null;
+ const amt = toNum(fixDigits(m[3] === undefined && /^[Zz]\d{3}/.test(m[4]) ? m[4].slice(1) : m[4]));
+ return isNaN(amt) ? null : { text: m[1].trim(), amt, neg: !!(m[2] || m[3]) };
+}
+const START = /20\d\d\s*年|\d{1,2}:\d{2}|日時|ご利用日|ご注文|レジ\s*No|レジ\s*\d|責[:：]|担当[:：]|商品名|No[:.]?\s*\d{3}/i;
+const END = /小計|合計|外税|内税|税込|対象額|税\s*\d|\d\s*%\s*対象|軽減税率|お買物券|お預|お釣|クレジット|現金|お支払/;
+const QTY = /単\s*¥?\s*\d|[xX×]\s*単|^\s*\d{0,2}\s*[点コ個ケRr]{1,2}\s*$|^\s*\d{1,2}\s*$/;
 function parseReceipt(text, learn) {
  const lines = text.split(/\n/).map(norm).filter(Boolean);
  const store = findStore(lines), date = findDate(lines);
- let total = 0; const items = [];
- for (const l of lines) {
-  const tm = l.match(/^(?:お?買上)?\s*合\s*計[^\d\-]*¥?\s*([\d,]+)/) || l.match(/^(?:総合計|お支払|支払合計|ご請求)[^\d]*¥?\s*([\d,]+)/);
-  if (tm) { const v = toNum(tm[1]); if (v > total) total = v; continue; }
-  if (total) continue; // 合計より下（お預り・お釣りなど）は読まない
-  if (/(20\d{2}|令和|R\d)\s*[年\/.\-]|\d{1,2}:\d{2}|〒|TEL|電話/i.test(l)) continue;
-  const m = l.replace(/\s+¥/g, ' ¥').match(/^(.*?[^\d\s,@¥].*?)\s*(-)?\s*¥?\s*(-)?\s*(\d{1,3}(?:,\d{3})+|\d{2,6})\s*(?:円|[*※軽外内税]|\s)*$/);
-  if (!m) continue;
-  let name = m[1], amt = toNum(m[4]);
-  if (SKIP.test(name) || !amt) continue;
-  if (/\d\s*(コ|個|点|ケ)\s*[xX×]|[xX×]\s*\d+\s*(コ|個|点)|単\s*¥?\d|@\s*¥?\d/.test(l)) continue; // 「2コ×単118」のような数量の行
-  const neg = !!(m[2] || m[3]) || DISCOUNT.test(name);
-  name = cleanName(name);
-  if (neg) { if (items.length) items[items.length - 1].amt = Math.max(0, items[items.length - 1].amt - amt); continue; }
-  if (name.length < 1 || amt > 300000) continue;
-  if (/^[\d\s\-:\/.]+$/.test(name)) continue;
-  items.push({ name, amt, cat: categoryOf(name, store, learn) });
+ const yenOnly = lines.filter(l => /¥\s*\d/.test(l)).length >= 3;
+ // 品目が始まる行と終わる行
+ let end = lines.findIndex((l, i) => i > 2 && END.test(l) && priceOf(l, false)); if (end < 0) end = lines.length;
+ let start = 0; for (let i = 0; i < end; i++) if (START.test(lines[i])) start = i + 1;
+ if (start >= end) start = 0;
+ const items = []; let pending = '';
+ const add = (name, amt) => { name = cleanName(name); if (!name || !/[\p{L}]/u.test(name) || amt <= 0 || amt > 300000) return; items.push({ name, amt, cat: categoryOf(name, store, learn) }); };
+ for (let i = start; i < end; i++) {
+  const l = lines[i];
+  if (/^[(（]/.test(l) || /^[\-ー=—_~－]{2,}|[ー\-=—]{4,}/.test(l) || SKIP.test(l) && !DISCOUNT.test(l)) { continue; }
+  const p = priceOf(l, yenOnly);
+  if (!p) { const t = l.replace(/[^\p{L}\p{N}()（）・\-*]/gu, ''); if ((t.match(/[\p{L}]/gu) || []).length >= 2) pending = l; continue; }
+  if (p.neg || DISCOUNT.test(p.text)) { if (items.length) items[items.length - 1].amt = Math.max(0, items[items.length - 1].amt - p.amt); continue; }
+  const short = p.text.replace(/[^\p{L}\p{N}]/gu, '').length <= 3;
+  if (!p.text || QTY.test(p.text) || short) { // 金額だけの行・数量の行 → 直前の品名と組み合わせる
+   if (pending) { add(pending, p.amt); pending = ''; }
+   else if (QTY.test(p.text) && items.length) items[items.length - 1].amt = p.amt;
+   continue;
+  }
+  pending = ''; add(p.text, p.amt);
  }
- return { store, date, total, items, sum: items.reduce((s, i) => s + i.amt, 0) };
+ const sum = items.reduce((s, i) => s + i.amt, 0);
+ // 合計を探す（読み違いに備えて候補を優先順に見て、品目の合計とかけ離れたものは使わない）
+ const cands = [];
+ const PRI = [[/^(?!.*(預|累計|保有|小計|対象)).*合\s*計(?!.*(支払|金額))/, 1], [/合計支払|合計金額|お支払金額|ご請求|お会計/, 2], [/クレジット|電子マネー|支払|PayPay|交通系|iD|QUICPay|nanaco|WAON|Suica/i, 3], [/お?.り合計|お預/, 4], [/税込小計/, 5], [/小計/, 6]];
+ lines.forEach((l, i) => { if (i < start) return; for (const [re, pr] of PRI) if (re.test(l)) { const p = priceOf(l, false); if (p && !p.neg) cands.push({ pr, v: p.amt, i }); break; } });
+ cands.sort((a, b) => a.pr - b.pr || a.i - b.i);
+ const ok = c => c.v > 0 && (!sum || (c.v >= sum * 0.5 && c.v <= sum * 1.6));
+ const best = cands.find(ok) || (sum ? null : cands[0]);
+ return { store, date, total: best ? best.v : 0, items, sum };
 }
 // OCRの単語（位置つき）を、同じ高さのもの同士で1行にまとめ直す（左右に離れた品名と金額をつなぐ）
 function textFromWords(words, slope) {

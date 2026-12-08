@@ -109,21 +109,40 @@ function loadScript(src){return new Promise((ok,ng)=>{const s=document.createEle
 function msg(t,p){$('kbOcr').hidden=false;$('kbOcrMsg').textContent=t;if(p!=null)$('kbOcrBar').style.width=Math.round(p*100)+'%';}
 async function getWorker(){
  if(worker)return worker;
- msg('読み取りの準備中…（初回だけ約6MBのデータを読み込みます）',.05);
+ msg('読み取りの準備中…（初回だけ約9MBのデータを読み込みます）',.05);
  if(!window.Tesseract)await loadScript('ocr/tesseract.min.js');
- worker=await Tesseract.createWorker('jpn',1,{workerPath:abs('ocr/worker.min.js'),corePath:abs('ocr/'),langPath:abs('ocr/'),gzip:true,
-  logger:m=>{if(m.status==='recognizing text')msg('文字を読み取り中…',.3+m.progress*.7);else if(m.progress!=null)msg('読み取りの準備中…（初回だけ約6MBのデータを読み込みます）',.05+m.progress*.25);}});
+ worker=await Tesseract.createWorker(['jpn','eng'],1,{workerPath:abs('ocr/worker.min.js'),corePath:abs('ocr/'),langPath:abs('ocr/'),gzip:true,
+  logger:m=>{if(m.status==='recognizing text')msg('文字を読み取り中…',.3+m.progress*.7);else if(m.progress!=null)msg('読み取りの準備中…（初回だけ約9MBのデータを読み込みます）',.05+m.progress*.25);}});
  await worker.setParameters({tessedit_pageseg_mode:'11'});
  return worker;
 }
-function prep(file){return new Promise((ok,ng)=>{const img=new Image();img.onload=()=>{
- const sc=Math.min(1,1600/Math.max(img.width,img.height))*(Math.max(img.width,img.height)<1000?2:1);
- const c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
- const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height),p=d.data,h=new Array(256).fill(0);
- for(let i=0;i<p.length;i+=4){const g=(p[i]*.3+p[i+1]*.59+p[i+2]*.11)|0;p[i]=g;h[g]++;}
- let lo=0,hi=255,n=0,t=p.length/4*.02;for(;lo<255&&(n+=h[lo])<t;lo++);n=0;for(;hi>0&&(n+=h[hi])<t;hi--);const r=255/Math.max(1,hi-lo);
- for(let i=0;i<p.length;i+=4){const v=Math.max(0,Math.min(255,(p[i]-lo)*r));p[i]=p[i+1]=p[i+2]=v;}
- x.putImageData(d,0,0);URL.revokeObjectURL(img.src);ok(c);};img.onerror=ng;img.src=URL.createObjectURL(file);});}
+// 写真の前処理：レシート部分を切り出し、文字が読める大きさに拡大し、影やムラをならして白黒をはっきりさせる
+function gray(c){const x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height).data,g=new Float32Array(c.width*c.height);for(let i=0;i<g.length;i++)g[i]=d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11;return g;}
+function canvasOf(src,sx,sy,sw,sh,w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(src,sx,sy,sw,sh,0,0,w,h);return c;}
+function receiptBox(img){
+ const k=Math.min(1,400/Math.max(img.width,img.height)),w=Math.max(1,Math.round(img.width*k)),h=Math.max(1,Math.round(img.height*k));
+ const g=gray(canvasOf(img,0,0,img.width,img.height,w,h)),hist=new Array(256).fill(0);g.forEach(v=>hist[v|0]++);
+ let sum=0;hist.forEach((n,t)=>sum+=n*t);let wB=0,sB=0,best=0,th=128;
+ for(let t=0;t<256;t++){wB+=hist[t];if(!wB||wB===g.length)continue;sB+=t*hist[t];const mB=sB/wB,mF=(sum-sB)/(g.length-wB),v=wB*(g.length-wB)*(mB-mF)**2;if(v>best){best=v;th=t;}}
+ const run=(n,f,thr)=>{let b=[0,0],st=-1;for(let i=0;i<=n;i++){const on=i<n&&f(i)>thr;if(on&&st<0)st=i;if(!on&&st>=0){if(i-st>b[1]-b[0])b=[st,i];st=-1;}}return b;};
+ const col=i=>{let c=0;for(let y=0;y<h;y++)c+=g[y*w+i]>th;return c/h;};const[c0,c1]=run(w,col,.35);
+ const row=j=>{let c=0;for(let x=c0;x<c1;x++)c+=g[j*w+x]>th;return c/Math.max(1,c1-c0);};const[r0,r1]=run(h,row,.5);
+ if(c1-c0<w*.15||r1-r0<h*.15)return[0,0,img.width,img.height];
+ const m=6;return[Math.max(0,(c0-m)/k),Math.max(0,(r0-m)/k),Math.min(img.width,(c1+m)/k),Math.min(img.height,(r1+m)/k)];
+}
+function prep(file){return new Promise((ok,ng)=>{const img=new Image();img.onload=()=>{try{
+ const[x0,y0,x1,y1]=receiptBox(img),cw=x1-x0,ch=y1-y0;
+ let W=Math.min(1400,Math.max(cw,1000)),H=Math.round(ch*W/cw);if(H>9000){H=9000;W=Math.round(cw*H/ch);}
+ const c=canvasOf(img,x0,y0,cw,ch,W,H),x=c.getContext('2d'),d=x.getImageData(0,0,W,H),p=d.data;
+ // 背景の明るさ（紙の白さ）を粗いマスで求めてなめらかに広げる
+ const B=16,bw=Math.ceil(W/B),bh=Math.ceil(H/B),bg=new Float32Array(bw*bh);
+ for(let by=0;by<bh;by++)for(let bx=0;bx<bw;bx++){let mx=0;for(let y=by*B;y<Math.min(H,by*B+B);y+=2)for(let xx=bx*B;xx<Math.min(W,bx*B+B);xx+=2){const i=(y*W+xx)*4,v=p[i]*.3+p[i+1]*.59+p[i+2]*.11;if(v>mx)mx=v;}bg[by*bw+bx]=mx;}
+ const bg2=new Float32Array(bg.length);for(let by=0;by<bh;by++)for(let bx=0;bx<bw;bx++){let s=0,n=0;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const yy=by+dy,xx=bx+dx;if(yy>=0&&yy<bh&&xx>=0&&xx<bw){s+=Math.max(bg[yy*bw+xx],bg[by*bw+bx]*.9);n++;}}bg2[by*bw+bx]=s/n;}
+ for(let y=0;y<H;y++){const fy=Math.min(bh-1.001,Math.max(0,y/B-.5)),y0i=fy|0,ty=fy-y0i;
+  for(let xx=0;xx<W;xx++){const fx=Math.min(bw-1.001,Math.max(0,xx/B-.5)),x0i=fx|0,tx=fx-x0i;
+   const b=(bg2[y0i*bw+x0i]*(1-tx)+bg2[y0i*bw+x0i+1]*tx)*(1-ty)+(bg2[(y0i+1)*bw+x0i]*(1-tx)+bg2[(y0i+1)*bw+x0i+1]*tx)*ty;
+   const i=(y*W+xx)*4,v=(p[i]*.3+p[i+1]*.59+p[i+2]*.11)/Math.max(b,1)*255,o=Math.max(0,Math.min(255,(v-100)*255/150));p[i]=p[i+1]=p[i+2]=o;}}
+ x.putImageData(d,0,0);URL.revokeObjectURL(img.src);ok(c);}catch(e){ng(e)}};img.onerror=ng;img.src=URL.createObjectURL(file);});}
 $('kbPhoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  $('kbRc').hidden=true;
  try{const c=await prep(f),w=await getWorker();msg('文字を読み取り中…',.3);
