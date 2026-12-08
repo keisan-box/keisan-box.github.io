@@ -11,28 +11,41 @@
 .kb-list .d{color:#616e7c;font-size:.85rem;width:3.2em}.kb-list .m{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kb-list .m small{color:#616e7c}
 .kb-list .a{font-weight:700;white-space:nowrap}.kb-list button{background:none;color:#9aa5b1;padding:.1rem .4rem}
 .kb-budget{height:14px;background:#e4e7eb;border-radius:7px;overflow:hidden;margin:.3rem 0}.kb-budget i{display:block;height:100%;background:#2e8540}
-.kb-sub{background:#fff;color:#2f6fde;border:1px solid #2f6fde}.kb-note{font-size:.85rem;color:#616e7c}
+.kb-sub{background:#fff;color:#2f6fde;border:1px solid #2f6fde}
+.kb-main{display:grid;grid-template-columns:2fr 1fr;gap:.5rem}.kb-main button,.kb-main label{white-space:nowrap;font-size:1.1rem;padding:.9rem .5rem;border-radius:10px;text-align:center;margin:0;cursor:pointer}
+.kb-cam{background:#2f6fde;color:#fff;font-weight:700}.kb-hand{background:#fff;color:#2f6fde;border:1px solid #2f6fde}
+.kb-prog{height:8px;background:#e4e7eb;border-radius:4px;overflow:hidden;margin:.5rem 0}.kb-prog i{display:block;height:100%;width:0;background:#2f6fde;transition:width .3s}
+.kb-rc h3{margin:.2rem 0;font-size:1.05rem}.kb-it{display:flex;gap:.4rem;align-items:center;border-bottom:1px solid #f0f2f4;padding:.3rem 0}
+.kb-it .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kb-it select{font-size:.85rem;padding:.15rem .2rem;max-width:7.5em}.kb-it .a{white-space:nowrap;width:5.5em;text-align:right}
+.kb-chips{display:flex;flex-wrap:wrap;gap:.3rem;margin:.5rem 0}.kb-chips span{background:#eef3fd;border-radius:999px;padding:.15rem .6rem;font-size:.9rem}
+.kb-ok{width:100%;font-size:1.15rem;padding:.8rem;margin-top:.6rem;font-weight:700;border-radius:10px}
+details summary{cursor:pointer;color:#2f6fde;margin:.4rem 0}.kb-note{font-size:.85rem;color:#616e7c}
 </style>
+<div class="tool">
+<div class="kb-main"><label class="kb-cam">📷 レシートを撮る<input id="kbPhoto" type="file" accept="image/*" hidden></label><button id="kbHand" class="kb-hand">✏️ 手入力</button></div>
+<div id="kbOcr" hidden><p id="kbOcrMsg" class="kb-note"></p><div class="kb-prog"><i id="kbOcrBar"></i></div></div>
+<div id="kbRc" class="kb-rc" hidden></div>
+<div id="kbManual" hidden>
+<div class="kb-type" style="margin-top:.6rem"><button id="kbTEx" class="ex on">支出</button><button id="kbTIn" class="in">収入</button></div>
+<div class="kb-form" style="margin-top:.5rem">
+<label>日付<input id="kbDate" type="date"></label>
+<label>金額（円）<input id="kbAmt" type="number" inputmode="numeric" min="1" placeholder="1000"></label>
+<label>カテゴリ<select id="kbCat"></select></label>
+<label>お店・メモ<input id="kbMemo" type="text" maxlength="40" placeholder="スーパー など"></label>
+<button id="kbAdd" class="full">記録する</button>
+</div></div>
+</div>
+
 <div class="tool">
 <div class="kb-month"><button id="kbPrev" aria-label="前の月">‹</button><b id="kbMon"></b><button id="kbNext" aria-label="次の月">›</button></div>
 <div class="kb-sum"><div><small>収入</small><span id="kbIn" class="kb-in"></span></div><div><small>支出</small><span id="kbEx" class="kb-ex"></span></div><div><small>収支</small><span id="kbBal"></span></div></div>
 <div id="kbBudgetBox"></div>
 </div>
 
-<div class="tool">
-<div class="kb-type"><button id="kbTEx" class="ex on">支出</button><button id="kbTIn" class="in">収入</button></div>
-<div class="kb-form" style="margin-top:.5rem">
-<label>日付<input id="kbDate" type="date"></label>
-<label>金額（円）<input id="kbAmt" type="number" inputmode="numeric" min="1" placeholder="1000"></label>
-<label>カテゴリ<select id="kbCat"></select></label>
-<label>メモ<input id="kbMemo" type="text" maxlength="40" placeholder="スーパー など"></label>
-<button id="kbAdd" class="full">記録する</button>
-</div>
-</div>
-
-<div class="kb-tabs"><button id="kbVList" class="on">明細</button><button id="kbVCat">カテゴリ別</button><button id="kbVSet">設定・保存</button></div>
+<div class="kb-tabs"><button id="kbVList" class="on">明細</button><button id="kbVCat">カテゴリ別</button><button id="kbVShop">お店別</button><button id="kbVSet">設定・保存</button></div>
 <div class="tool" id="kbPList"><ul class="kb-list" id="kbList"></ul></div>
 <div class="tool" id="kbPCat" hidden><div id="kbCats"></div></div>
+<div class="tool" id="kbPShop" hidden><div id="kbShops"></div></div>
 <div class="tool" id="kbPSet" hidden>
 <label>毎月の予算（支出）<input id="kbBud" type="number" min="0" placeholder="例 150000">円</label>
 <p><button id="kbCsv" class="kb-sub">CSVで書き出し</button> <button id="kbBak" class="kb-sub">バックアップ保存</button>
@@ -41,10 +54,11 @@
 <p><button id="kbClr" style="background:#d64545">全データを削除</button></p>
 </div>
 
+<script src="receipt.js"></script>
 <script>
 (()=>{
 const K='kakeibo-v1',CE=['食費','日用品','住居','水道光熱','通信','交通','医療','衣服・美容','趣味・娯楽','交際費','教育','保険','その他'],CI=['給料','賞与','副業','臨時収入','その他'];
-let S;try{S=JSON.parse(localStorage.getItem(K))||{}}catch(e){S={}}S.items=S.items||[];S.budget=S.budget||0;
+let S;try{S=JSON.parse(localStorage.getItem(K))||{}}catch(e){S={}}S.items=S.items||[];S.budget=S.budget||0;S.learn=S.learn||{};
 const save=()=>localStorage.setItem(K,JSON.stringify(S));
 const pad=n=>String(n).padStart(2,'0'),today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 let cur=today().slice(0,7),type='ex';
@@ -61,9 +75,12 @@ function render(){
  if(S.budget>0){const r=Math.min(exp/S.budget,1),left=S.budget-exp;
   $('kbBudgetBox').innerHTML=`<div class="kb-budget"><i style="width:${r*100}%;background:${exp>S.budget?'#d64545':r>.8?'#e8a33d':'#2e8540'}"></i></div><small>予算 ${yen(S.budget)} ・ ${left>=0?'残り '+yen(left):'<b class="kb-ex">'+yen(-left)+' オーバー</b>'}</small>`;
  }else $('kbBudgetBox').innerHTML='<small class="kb-note">「設定・保存」で月の予算を決めると、残りが表示されます。</small>';
- $('kbList').innerHTML=its.length?its.map(i=>`<li><span class="d">${+i.date.slice(5,7)}/${+i.date.slice(8)}</span><span class="m">${esc(i.cat)}${i.memo?' <small>'+esc(i.memo)+'</small>':''}</span><span class="a ${i.type==='in'?'kb-in':'kb-ex'}">${i.type==='in'?'+':'-'}${yen(i.amt)}</span><button data-id="${i.id}" aria-label="削除">✕</button></li>`).join(''):'<li class="kb-note">この月の記録はまだありません。上のフォームから記録しましょう。</li>';
+ $('kbList').innerHTML=its.length?its.map(i=>`<li><span class="d">${+i.date.slice(5,7)}/${+i.date.slice(8)}</span><span class="m">${esc(i.cat)}${i.store||i.memo?' <small>'+esc([i.store,i.memo].filter(Boolean).join(' ')) +'</small>':''}</span><span class="a ${i.type==='in'?'kb-in':'kb-ex'}">${i.type==='in'?'+':'-'}${yen(i.amt)}</span><button data-id="${i.id}" aria-label="削除">✕</button></li>`).join(''):'<li class="kb-note">この月の記録はまだありません。上のフォームから記録しましょう。</li>';
  const by={};its.filter(i=>i.type==='ex').forEach(i=>by[i.cat]=(by[i.cat]||0)+i.amt);
  const arr=Object.entries(by).sort((a,b)=>b[1]-a[1]),mx=arr.length?arr[0][1]:1;
+ const bs={};its.filter(i=>i.type==='ex').forEach(i=>{const k=i.store||i.memo||'（お店なし）';bs[k]=bs[k]||{v:0,n:new Set()};bs[k].v+=i.amt;bs[k].n.add(i.rid||i.id)});
+ const sa=Object.entries(bs).sort((a,b)=>b[1].v-a[1].v),smx=sa.length?sa[0][1].v:1;
+ $('kbShops').innerHTML=sa.length?'<p class="kb-note">お店ごとの支出合計（回数）</p>'+sa.map(([c,o])=>`<div class="kb-bar"><span>${esc(c)}</span><i style="width:${o.v/smx*100}%"></i><span>${yen(o.v)} <small>${o.n.size}回</small></span></div>`).join(''):'<p class="kb-note">この月の支出はまだありません。</p>';
  $('kbCats').innerHTML=arr.length?'<p class="kb-note">支出のカテゴリ別合計（割合）</p>'+arr.map(([c,v])=>`<div class="kb-bar"><span>${esc(c)}</span><i style="width:${v/mx*100}%"></i><span>${yen(v)} <small>${Math.round(v/exp*100)}%</small></span></div>`).join(''):'<p class="kb-note">この月の支出はまだありません。</p>';
 }
 function dl(name,text,mime){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
@@ -71,27 +88,91 @@ $('kbTEx').onclick=()=>setType('ex');$('kbTIn').onclick=()=>setType('in');
 $('kbPrev').onclick=()=>shift(-1);$('kbNext').onclick=()=>shift(1);
 $('kbAdd').onclick=()=>{const amt=Math.round(+$('kbAmt').value),date=$('kbDate').value||today();
  if(!(amt>0)){$('kbAmt').focus();return}
- S.items.push({id:Date.now(),date,type,cat:$('kbCat').value,amt,memo:$('kbMemo').value.trim()});save();
+ S.items.push({id:Date.now(),date,type,cat:$('kbCat').value,amt,memo:'',store:$('kbMemo').value.trim()});save();
  $('kbAmt').value='';$('kbMemo').value='';cur=date.slice(0,7);render();$('kbAmt').focus();};
 $('kbAmt').addEventListener('keydown',e=>{if(e.key==='Enter')$('kbAdd').click()});
 $('kbList').onclick=e=>{const id=e.target.dataset&&e.target.dataset.id;if(id&&confirm('この記録を削除しますか？')){S.items=S.items.filter(i=>i.id!=id);save();render();}};
-const tabs={kbVList:'kbPList',kbVCat:'kbPCat',kbVSet:'kbPSet'};
+const tabs={kbVList:'kbPList',kbVCat:'kbPCat',kbVShop:'kbPShop',kbVSet:'kbPSet'};
 Object.keys(tabs).forEach(b=>$(b).onclick=()=>Object.entries(tabs).forEach(([bb,p])=>{$(bb).classList.toggle('on',bb===b);$(p).hidden=bb!==b}));
 $('kbBud').value=S.budget||'';$('kbBud').oninput=()=>{S.budget=Math.max(0,+$('kbBud').value||0);save();render();};
-$('kbCsv').onclick=()=>dl(`kakeibo_${today()}.csv`,'﻿日付,種類,カテゴリ,金額,メモ\n'+[...S.items].sort((a,b)=>a.date.localeCompare(b.date)).map(i=>[i.date,i.type==='in'?'収入':'支出',i.cat,i.amt,'"'+i.memo.replace(/"/g,'""')+'"'].join(',')).join('\n'),'text/csv');
+$('kbCsv').onclick=()=>dl(`kakeibo_${today()}.csv`,'﻿日付,種類,カテゴリ,金額,メモ\n'+[...S.items].sort((a,b)=>a.date.localeCompare(b.date)).map(i=>[i.date,i.type==='in'?'収入':'支出',i.cat,i.amt,'"'+[i.store,i.memo].filter(Boolean).join(' ').replace(/"/g,'""')+'"'].join(',')).join('\n'),'text/csv');
 $('kbBak').onclick=()=>dl(`kakeibo_backup_${today()}.json`,JSON.stringify(S),'application/json');
 $('kbRes').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!Array.isArray(d.items))throw 0;
- if(confirm(`${d.items.length}件の記録を読み込みます。今のデータは置き換えられます。よろしいですか？`)){S={items:d.items,budget:+d.budget||0};save();$('kbBud').value=S.budget||'';render();}}catch(_){alert('バックアップファイルを読み込めませんでした。')}});e.target.value='';};
-$('kbClr').onclick=()=>{if(confirm('すべての記録を削除します。元に戻せません。よろしいですか？')){S={items:[],budget:0};save();$('kbBud').value='';render();}};
+ if(confirm(`${d.items.length}件の記録を読み込みます。今のデータは置き換えられます。よろしいですか？`)){S={items:d.items,budget:+d.budget||0,learn:d.learn||{}};save();$('kbBud').value=S.budget||'';render();}}catch(_){alert('バックアップファイルを読み込めませんでした。')}});e.target.value='';};
+$('kbClr').onclick=()=>{if(confirm('すべての記録を削除します。元に戻せません。よろしいですか？')){S={items:[],budget:0,learn:{}};save();$('kbBud').value='';render();}};
+
+// ---- レシート読み取り ----
+$('kbHand').onclick=()=>{$('kbManual').hidden=!$('kbManual').hidden;if(!$('kbManual').hidden)$('kbAmt').focus();};
+let worker=null,RC=null;
+const abs=p=>new URL(p,location.href).href;
+function loadScript(src){return new Promise((ok,ng)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=ng;document.head.appendChild(s);});}
+function msg(t,p){$('kbOcr').hidden=false;$('kbOcrMsg').textContent=t;if(p!=null)$('kbOcrBar').style.width=Math.round(p*100)+'%';}
+async function getWorker(){
+ if(worker)return worker;
+ msg('読み取りの準備中…（初回だけ約6MBのデータを読み込みます）',.05);
+ if(!window.Tesseract)await loadScript('ocr/tesseract.min.js');
+ worker=await Tesseract.createWorker('jpn',1,{workerPath:abs('ocr/worker.min.js'),corePath:abs('ocr/'),langPath:abs('ocr/'),gzip:true,
+  logger:m=>{if(m.status==='recognizing text')msg('文字を読み取り中…',.3+m.progress*.7);else if(m.progress!=null)msg('読み取りの準備中…（初回だけ約6MBのデータを読み込みます）',.05+m.progress*.25);}});
+ await worker.setParameters({tessedit_pageseg_mode:'11'});
+ return worker;
+}
+function prep(file){return new Promise((ok,ng)=>{const img=new Image();img.onload=()=>{
+ const sc=Math.min(1,1600/Math.max(img.width,img.height))*(Math.max(img.width,img.height)<1000?2:1);
+ const c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
+ const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height),p=d.data,h=new Array(256).fill(0);
+ for(let i=0;i<p.length;i+=4){const g=(p[i]*.3+p[i+1]*.59+p[i+2]*.11)|0;p[i]=g;h[g]++;}
+ let lo=0,hi=255,n=0,t=p.length/4*.02;for(;lo<255&&(n+=h[lo])<t;lo++);n=0;for(;hi>0&&(n+=h[hi])<t;hi--);const r=255/Math.max(1,hi-lo);
+ for(let i=0;i<p.length;i+=4){const v=Math.max(0,Math.min(255,(p[i]-lo)*r));p[i]=p[i+1]=p[i+2]=v;}
+ x.putImageData(d,0,0);URL.revokeObjectURL(img.src);ok(c);};img.onerror=ng;img.src=URL.createObjectURL(file);});}
+$('kbPhoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ $('kbRc').hidden=true;
+ try{const c=await prep(f),w=await getWorker();msg('文字を読み取り中…',.3);
+  const {data}=await w.recognize(c,{},{blocks:true,text:true});
+  const r=Receipt.parseReceipt(Receipt.readData(data),S.learn);
+  $('kbOcr').hidden=true;showRc(r);
+ }catch(err){console.error(err);msg('読み取りに失敗しました。明るい場所で、レシート全体がまっすぐ写るように撮り直してください。',0);}
+};
+const CAT_OPTS=c=>CE.map(x=>`<option${x===c?' selected':''}>${x}</option>`).join('');
+function rcGroups(){ // カテゴリごとに合計。レシートの合計と差があれば割り振る（税・読み取りミス分）
+ const g={};RC.items.forEach(i=>g[i.cat]=(g[i.cat]||0)+i.amt);
+ const sum=RC.items.reduce((s,i)=>s+i.amt,0),tot=RC.total||sum;
+ if(sum>0&&tot!==sum&&Math.abs(tot-sum)<=sum*.3){let rest=tot;const ks=Object.keys(g).sort((a,b)=>g[b]-g[a]);
+  ks.forEach((k,j)=>{const v=j===ks.length-1?rest:Math.round(g[k]*tot/sum);g[k]=v;rest-=v;});}
+ else if(tot>sum){g['その他']=(g['その他']||0)+tot-sum;}
+ return {g,tot,sum};
+}
+function showRc(r){RC=r;RC.date=r.date||today();
+ if(!r.items.length&&!r.total){$('kbRc').hidden=false;$('kbRc').innerHTML='<p>うまく読み取れませんでした。明るい場所で、レシート全体がまっすぐ写るように撮り直すか、「手で入力」をお使いください。</p>';return;}
+ drawRc();}
+function drawRc(){const {g,tot}=rcGroups();
+ $('kbRc').hidden=false;$('kbRc').innerHTML=`<h3>${esc(RC.store||'お店名なし')}</h3><small class="kb-note">${RC.date.replace(/-/g,'/')} ・ 合計 <b>${yen(tot)}</b></small>
+ <div class="kb-chips">${Object.entries(g).map(([c,v])=>`<span>${esc(c)} ${yen(v)}</span>`).join('')}</div>
+ <button id="kbRcOk" class="kb-ok">この内容で記録する</button>
+ <details><summary>品目・カテゴリを確認／直す（${RC.items.length}品）</summary>
+ <label>お店<input id="kbRcStore" value="${esc(RC.store)}"></label> <label>日付<input id="kbRcDate" type="date" value="${RC.date}"></label> <label>合計<input id="kbRcTot" type="number" value="${tot}" style="width:7em">円</label>
+ ${RC.items.map((i,k)=>`<div class="kb-it"><span class="n">${esc(i.name)}</span><select data-k="${k}">${CAT_OPTS(i.cat)}</select><span class="a">${yen(i.amt)}</span><button data-del="${k}" aria-label="外す" style="background:none;color:#9aa5b1">✕</button></div>`).join('')}
+ <p class="kb-note">カテゴリを直すと、次から同じ品目は自動でそのカテゴリになります。</p></details>
+ <button id="kbRcNo" class="kb-sub" style="width:100%;margin-top:.4rem">やめる</button>`;
+ const det=$('kbRc').querySelector('details');if(drawRc.open)det.open=true;det.ontoggle=()=>drawRc.open=det.open;
+ $('kbRcOk').onclick=saveRc;$('kbRcNo').onclick=()=>{$('kbRc').hidden=true;RC=null;};
+ $('kbRcStore').onchange=e=>RC.store=e.target.value.trim();$('kbRcDate').onchange=e=>RC.date=e.target.value||RC.date;
+ $('kbRcTot').onchange=e=>{RC.total=Math.max(0,Math.round(+e.target.value));drawRc();};
+ $('kbRc').querySelectorAll('select[data-k]').forEach(s=>s.onchange=()=>{const i=RC.items[+s.dataset.k];i.cat=s.value;i.changed=true;drawRc();});
+ $('kbRc').querySelectorAll('button[data-del]').forEach(b=>b.onclick=()=>{RC.items.splice(+b.dataset.del,1);drawRc();});}
+function saveRc(){const {g}=rcGroups(),rid=Date.now();let n=0;
+ Receipt.learnFrom(S.learn,RC.store,RC.items);
+ Object.entries(g).forEach(([c,v])=>{if(v<=0)return;const names=RC.items.filter(i=>i.cat===c).map(i=>i.name);
+  S.items.push({id:rid+n++,rid,date:RC.date,type:'ex',cat:c,amt:v,store:RC.store,memo:names.slice(0,4).join('・')+(names.length>4?' 他':'')});});
+ save();cur=RC.date.slice(0,7);RC=null;$('kbRc').hidden=false;$('kbRc').innerHTML='<p>✅ 記録しました。</p>';setTimeout(()=>{if(!RC)$('kbRc').hidden=true},2500);render();}
 $('kbDate').value=today();setType('ex');render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 })();
 </script>
 <h2>使い方</h2>
-<p>「支出／収入」を選び、金額とカテゴリを入れて「記録する」を押すだけ。月ごとの収入・支出・収支が自動で集計され、「カテゴリ別」で何にいくら使ったかがひと目でわかります。月の予算を設定すれば、残りの金額も表示されます。</p>
+<p>「📷 レシートを撮る」でレシートを撮影すると、お店・日付・品目・金額を読み取り、品目ごとに「食費」「日用品」などへ自動で仕分けます。内容を見て「この内容で記録する」を押すだけです。仕分けを直すと次からはそのカテゴリで自動仕分けされます。手で記録したいときは「✏️ 手入力」から。月ごとの収入・支出・収支が自動で集計され、「カテゴリ別」で何にいくら使ったかがひと目でわかります。月の予算を設定すれば、残りの金額も表示されます。</p>
 <h2>アプリのように使う（ホーム画面に追加）</h2>
 <p>iPhoneはSafariの共有ボタンから「ホーム画面に追加」、AndroidはChromeのメニューから「アプリをインストール」または「ホーム画面に追加」を選ぶと、アプリのようにすぐ開けます。登録・ログインは不要で、一度開けばオフラインでも使えます。</p>
 <h2>データとプライバシー</h2>
-<p>記録はお使いの端末のブラウザ内（localStorage）にだけ保存され、外部には送信されません。「バックアップ保存」で書き出したファイルを別の端末で「バックアップ読込」すれば、データを移せます。「CSVで書き出し」したファイルはExcelやGoogleスプレッドシートで開けます。</p>
+<p>レシートの写真の読み取りもすべて端末の中で行い、写真はどこにも送信・保存されません。記録はお使いの端末のブラウザ内（localStorage）にだけ保存され、外部には送信されません。「バックアップ保存」で書き出したファイルを別の端末で「バックアップ読込」すれば、データを移せます。「CSVで書き出し」したファイルはExcelやGoogleスプレッドシートで開けます。</p>
 <h2>家計簿を続けるコツ</h2>
 <p>最初からカテゴリを細かく分けすぎず、レシートをもらったその場で金額だけ入れるのが長続きのコツです。月末に「カテゴリ別」を見て、一番大きい支出から見直してみましょう。</p>
