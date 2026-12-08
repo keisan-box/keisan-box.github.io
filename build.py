@@ -6,17 +6,18 @@ cfg = json.loads((R/'config.json').read_text(encoding='utf-8'))
 tools = json.loads((R/'tools.json').read_text(encoding='utf-8'))
 games = json.loads((R/'games.json').read_text(encoding='utf-8')) if (R/'games.json').exists() else []
 D = R/'dist'; shutil.rmtree(D, ignore_errors=True); shutil.copytree(R/'src'/'assets', D/'assets')
+if (R/'src'/'static').exists(): shutil.copytree(R/'src'/'static', D, dirs_exist_ok=True)  # PWA files etc.
 url = cfg['site_url'].rstrip('/'); today = datetime.date.today().isoformat(); e = html.escape
 ads_head = (f'<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={cfg["adsense_client"]}" crossorigin="anonymous"></script>' if cfg['adsense_client'] else '')
 ad = lambda: f'<div class="ad">{cfg["affiliate_banner_html"]}</div>' if cfg['affiliate_banner_html'] else ''
 rel = f' ・ <a href="{e(cfg["related_site_url"])}">{e(cfg["related_site_name"])}</a>' if cfg['related_site_url'] else ''
 
-def page(path, title, desc, body, ld):
+def page(path, title, desc, body, ld, head=''):
     canon = f'{url}/{path}'.rstrip('/') + '/'
     doc = f'''<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(title)}</title><meta name="description" content="{e(desc)}"><link rel="canonical" href="{canon}">
 <meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:url" content="{canon}"><meta property="og:type" content="website">
-<link rel="stylesheet" href="{'../' if path else ''}assets/style.css"><script src="{'../' if path else ''}assets/common.js"></script>{ads_head}
+<link rel="stylesheet" href="{'../' if path else ''}assets/style.css"><script src="{'../' if path else ''}assets/common.js"></script>{ads_head}{head}
 <script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script></head><body>
 <header><div class="wrap"><a href="{'../' if path else './'}">{e(cfg['site_name'])}</a></div></header><main class="wrap">{body}</main>
 <footer><div class="wrap">© {datetime.date.today().year} {e(cfg['site_name'])} ・ 入力内容はブラウザ内で処理され、送信されません。{rel}</div></footer></body></html>'''
@@ -31,7 +32,7 @@ for t in tools:
             f'{frag}{ad()}<h2>ほかのツール</h2><ul class="grid">{"".join(card(o, "../") for o in same[:6])}</ul>')
     ld = {"@context":"https://schema.org","@type":"WebApplication","name":t['h1'],"description":t['desc'],
           "applicationCategory":"UtilitiesApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"JPY"},"url":f'{url}/{t["slug"]}/'}
-    page(t['slug'], f'{t["title"]}｜{cfg["site_name"]}', t['desc'], body, ld)
+    page(t['slug'], f'{t["title"]}｜{cfg["site_name"]}', t['desc'], body, ld, t.get('head', ''))
 
 for g in games:
     frag = (R/'src'/'games'/f'{g["slug"]}.html').read_text(encoding='utf-8')
