@@ -4,6 +4,7 @@ import json, shutil, datetime, html, pathlib
 R = pathlib.Path(__file__).resolve().parent
 cfg = json.loads((R/'config.json').read_text(encoding='utf-8'))
 tools = json.loads((R/'tools.json').read_text(encoding='utf-8'))
+games = json.loads((R/'games.json').read_text(encoding='utf-8')) if (R/'games.json').exists() else []
 D = R/'dist'; shutil.rmtree(D, ignore_errors=True); shutil.copytree(R/'src'/'assets', D/'assets')
 url = cfg['site_url'].rstrip('/'); today = datetime.date.today().isoformat(); e = html.escape
 ads_head = (f'<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={cfg["adsense_client"]}" crossorigin="anonymous"></script>' if cfg['adsense_client'] else '')
@@ -32,13 +33,21 @@ for t in tools:
           "applicationCategory":"UtilitiesApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"JPY"},"url":f'{url}/{t["slug"]}/'}
     page(t['slug'], f'{t["title"]}｜{cfg["site_name"]}', t['desc'], body, ld)
 
-cats = {}
+for g in games:
+    frag = (R/'src'/'games'/f'{g["slug"]}.html').read_text(encoding='utf-8')
+    body = (f'<p class="crumb"><a href="../">ホーム</a> › ゲーム</p><h1>{e(g["h1"])}</h1>'
+            f'{frag}<p>{e(g["desc"])}</p>{ad()}<h2>ほかのゲーム・ツール</h2><ul class="grid">{"".join(card(o, "../") for o in [x for x in games if x is not g][:3] + tools[:6])}</ul>')
+    ld = {"@context":"https://schema.org","@type":"VideoGame","name":g['h1'],"description":g['desc'],"genre":g.get('genre','カジュアル'),
+          "gamePlatform":"Web browser","applicationCategory":"GameApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"JPY"},"url":f'{url}/{g["slug"]}/'}
+    page(g['slug'], f'{g["title"]}｜{cfg["site_name"]}', g['desc'], body, ld)
+
+cats = {'無料ゲーム': games} if games else {}
 for t in tools: cats.setdefault(t['cat'], []).append(t)
 body = f'<h1>{e(cfg["site_name"])}</h1><p>{e(cfg["description"])}</p>' + ''.join(
     f'<h2>{e(c)}</h2><ul class="grid">{"".join(card(t, "") for t in ts)}</ul>' for c, ts in cats.items()) + ad()
 page('', f'{cfg["site_name"]}｜無料の計算・変換ツール集', cfg['description'], body, {"@context":"https://schema.org","@type":"WebSite","name":cfg['site_name'],"url":url+'/'})
 
-locs = [url + '/'] + [f'{url}/{t["slug"]}/' for t in tools]
+locs = [url + '/'] + [f'{url}/{t["slug"]}/' for t in games + tools]
 (D/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
     ''.join(f'<url><loc>{l}</loc><lastmod>{today}</lastmod></url>' for l in locs) + '</urlset>\n', encoding='utf-8')
 (D/'robots.txt').write_text(f'User-agent: *\nAllow: /\nSitemap: {url}/sitemap.xml\n', encoding='utf-8')
