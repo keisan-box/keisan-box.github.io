@@ -1,0 +1,97 @@
+<style>
+.kb-tabs{display:flex;gap:.4rem;margin:.5rem 0}.kb-tabs button{flex:1;background:#e4e7eb;color:#1f2933}.kb-tabs button.on{background:#2f6fde;color:#fff}
+.kb-form{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}.kb-form input,.kb-form select{width:100%}.kb-form .full{grid-column:1/-1}
+.kb-type{display:flex;gap:.4rem}.kb-type button{flex:1;background:#e4e7eb;color:#1f2933}.kb-type button.on.ex{background:#d64545;color:#fff}.kb-type button.on.in{background:#2e8540;color:#fff}
+.kb-month{display:flex;align-items:center;justify-content:space-between;gap:.5rem}.kb-month b{font-size:1.15rem}
+.kb-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;text-align:center;margin:.5rem 0}.kb-sum div{background:#f7f8fa;border-radius:8px;padding:.5rem}
+.kb-sum small{display:block;color:#616e7c}.kb-sum span{font-weight:700;font-size:1.05rem}.kb-in{color:#2e8540}.kb-ex{color:#d64545}
+.kb-bar{display:grid;grid-template-columns:6.5em 1fr 6.5em;gap:.5rem;align-items:center;margin:.25rem 0;font-size:.95rem}
+.kb-bar i{display:block;height:12px;border-radius:6px;background:#2f6fde;min-width:2px}.kb-bar span:last-child{text-align:right}
+.kb-list{list-style:none;padding:0;margin:0}.kb-list li{display:flex;gap:.5rem;align-items:center;border-bottom:1px solid #e4e7eb;padding:.45rem 0}
+.kb-list .d{color:#616e7c;font-size:.85rem;width:3.2em}.kb-list .m{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kb-list .m small{color:#616e7c}
+.kb-list .a{font-weight:700;white-space:nowrap}.kb-list button{background:none;color:#9aa5b1;padding:.1rem .4rem}
+.kb-budget{height:14px;background:#e4e7eb;border-radius:7px;overflow:hidden;margin:.3rem 0}.kb-budget i{display:block;height:100%;background:#2e8540}
+.kb-sub{background:#fff;color:#2f6fde;border:1px solid #2f6fde}.kb-note{font-size:.85rem;color:#616e7c}
+</style>
+<div class="tool">
+<div class="kb-month"><button id="kbPrev" aria-label="前の月">‹</button><b id="kbMon"></b><button id="kbNext" aria-label="次の月">›</button></div>
+<div class="kb-sum"><div><small>収入</small><span id="kbIn" class="kb-in"></span></div><div><small>支出</small><span id="kbEx" class="kb-ex"></span></div><div><small>収支</small><span id="kbBal"></span></div></div>
+<div id="kbBudgetBox"></div>
+</div>
+
+<div class="tool">
+<div class="kb-type"><button id="kbTEx" class="ex on">支出</button><button id="kbTIn" class="in">収入</button></div>
+<div class="kb-form" style="margin-top:.5rem">
+<label>日付<input id="kbDate" type="date"></label>
+<label>金額（円）<input id="kbAmt" type="number" inputmode="numeric" min="1" placeholder="1000"></label>
+<label>カテゴリ<select id="kbCat"></select></label>
+<label>メモ<input id="kbMemo" type="text" maxlength="40" placeholder="スーパー など"></label>
+<button id="kbAdd" class="full">記録する</button>
+</div>
+</div>
+
+<div class="kb-tabs"><button id="kbVList" class="on">明細</button><button id="kbVCat">カテゴリ別</button><button id="kbVSet">設定・保存</button></div>
+<div class="tool" id="kbPList"><ul class="kb-list" id="kbList"></ul></div>
+<div class="tool" id="kbPCat" hidden><div id="kbCats"></div></div>
+<div class="tool" id="kbPSet" hidden>
+<label>毎月の予算（支出）<input id="kbBud" type="number" min="0" placeholder="例 150000">円</label>
+<p><button id="kbCsv" class="kb-sub">CSVで書き出し</button> <button id="kbBak" class="kb-sub">バックアップ保存</button>
+<label class="kb-sub" style="display:inline-block;padding:.35rem .5rem;border-radius:6px;cursor:pointer;margin:0">バックアップ読込<input id="kbRes" type="file" accept=".json,application/json" hidden></label></p>
+<p class="kb-note">データはこの端末のブラウザ内だけに保存されます（サーバーには送信されません）。機種変更やブラウザのデータ削除の前に「バックアップ保存」をしてください。</p>
+<p><button id="kbClr" style="background:#d64545">全データを削除</button></p>
+</div>
+
+<script>
+(()=>{
+const K='kakeibo-v1',CE=['食費','日用品','住居','水道光熱','通信','交通','医療','衣服・美容','趣味・娯楽','交際費','教育','保険','その他'],CI=['給料','賞与','副業','臨時収入','その他'];
+let S;try{S=JSON.parse(localStorage.getItem(K))||{}}catch(e){S={}}S.items=S.items||[];S.budget=S.budget||0;
+const save=()=>localStorage.setItem(K,JSON.stringify(S));
+const pad=n=>String(n).padStart(2,'0'),today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+let cur=today().slice(0,7),type='ex';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function setType(t){type=t;$('kbTEx').classList.toggle('on',t==='ex');$('kbTIn').classList.toggle('on',t==='in');
+ $('kbCat').innerHTML=(t==='ex'?CE:CI).map(c=>`<option>${c}</option>`).join('');}
+function shift(m){let[y,mo]=cur.split('-').map(Number);mo+=m;if(mo<1){mo=12;y--}if(mo>12){mo=1;y++}cur=y+'-'+pad(mo);render();}
+function render(){
+ const [y,m]=cur.split('-');$('kbMon').textContent=`${y}年${+m}月`;
+ const its=S.items.filter(i=>i.date.startsWith(cur)).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+ const inc=its.filter(i=>i.type==='in').reduce((s,i)=>s+i.amt,0),exp=its.filter(i=>i.type==='ex').reduce((s,i)=>s+i.amt,0);
+ $('kbIn').textContent=yen(inc);$('kbEx').textContent=yen(exp);$('kbBal').textContent=(inc-exp<0?'-':'')+yen(Math.abs(inc-exp));
+ $('kbBal').className=inc-exp<0?'kb-ex':'kb-in';
+ if(S.budget>0){const r=Math.min(exp/S.budget,1),left=S.budget-exp;
+  $('kbBudgetBox').innerHTML=`<div class="kb-budget"><i style="width:${r*100}%;background:${exp>S.budget?'#d64545':r>.8?'#e8a33d':'#2e8540'}"></i></div><small>予算 ${yen(S.budget)} ・ ${left>=0?'残り '+yen(left):'<b class="kb-ex">'+yen(-left)+' オーバー</b>'}</small>`;
+ }else $('kbBudgetBox').innerHTML='<small class="kb-note">「設定・保存」で月の予算を決めると、残りが表示されます。</small>';
+ $('kbList').innerHTML=its.length?its.map(i=>`<li><span class="d">${+i.date.slice(5,7)}/${+i.date.slice(8)}</span><span class="m">${esc(i.cat)}${i.memo?' <small>'+esc(i.memo)+'</small>':''}</span><span class="a ${i.type==='in'?'kb-in':'kb-ex'}">${i.type==='in'?'+':'-'}${yen(i.amt)}</span><button data-id="${i.id}" aria-label="削除">✕</button></li>`).join(''):'<li class="kb-note">この月の記録はまだありません。上のフォームから記録しましょう。</li>';
+ const by={};its.filter(i=>i.type==='ex').forEach(i=>by[i.cat]=(by[i.cat]||0)+i.amt);
+ const arr=Object.entries(by).sort((a,b)=>b[1]-a[1]),mx=arr.length?arr[0][1]:1;
+ $('kbCats').innerHTML=arr.length?'<p class="kb-note">支出のカテゴリ別合計（割合）</p>'+arr.map(([c,v])=>`<div class="kb-bar"><span>${esc(c)}</span><i style="width:${v/mx*100}%"></i><span>${yen(v)} <small>${Math.round(v/exp*100)}%</small></span></div>`).join(''):'<p class="kb-note">この月の支出はまだありません。</p>';
+}
+function dl(name,text,mime){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+$('kbTEx').onclick=()=>setType('ex');$('kbTIn').onclick=()=>setType('in');
+$('kbPrev').onclick=()=>shift(-1);$('kbNext').onclick=()=>shift(1);
+$('kbAdd').onclick=()=>{const amt=Math.round(+$('kbAmt').value),date=$('kbDate').value||today();
+ if(!(amt>0)){$('kbAmt').focus();return}
+ S.items.push({id:Date.now(),date,type,cat:$('kbCat').value,amt,memo:$('kbMemo').value.trim()});save();
+ $('kbAmt').value='';$('kbMemo').value='';cur=date.slice(0,7);render();$('kbAmt').focus();};
+$('kbAmt').addEventListener('keydown',e=>{if(e.key==='Enter')$('kbAdd').click()});
+$('kbList').onclick=e=>{const id=e.target.dataset&&e.target.dataset.id;if(id&&confirm('この記録を削除しますか？')){S.items=S.items.filter(i=>i.id!=id);save();render();}};
+const tabs={kbVList:'kbPList',kbVCat:'kbPCat',kbVSet:'kbPSet'};
+Object.keys(tabs).forEach(b=>$(b).onclick=()=>Object.entries(tabs).forEach(([bb,p])=>{$(bb).classList.toggle('on',bb===b);$(p).hidden=bb!==b}));
+$('kbBud').value=S.budget||'';$('kbBud').oninput=()=>{S.budget=Math.max(0,+$('kbBud').value||0);save();render();};
+$('kbCsv').onclick=()=>dl(`kakeibo_${today()}.csv`,'﻿日付,種類,カテゴリ,金額,メモ\n'+[...S.items].sort((a,b)=>a.date.localeCompare(b.date)).map(i=>[i.date,i.type==='in'?'収入':'支出',i.cat,i.amt,'"'+i.memo.replace(/"/g,'""')+'"'].join(',')).join('\n'),'text/csv');
+$('kbBak').onclick=()=>dl(`kakeibo_backup_${today()}.json`,JSON.stringify(S),'application/json');
+$('kbRes').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!Array.isArray(d.items))throw 0;
+ if(confirm(`${d.items.length}件の記録を読み込みます。今のデータは置き換えられます。よろしいですか？`)){S={items:d.items,budget:+d.budget||0};save();$('kbBud').value=S.budget||'';render();}}catch(_){alert('バックアップファイルを読み込めませんでした。')}});e.target.value='';};
+$('kbClr').onclick=()=>{if(confirm('すべての記録を削除します。元に戻せません。よろしいですか？')){S={items:[],budget:0};save();$('kbBud').value='';render();}};
+$('kbDate').value=today();setType('ex');render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+})();
+</script>
+<h2>使い方</h2>
+<p>「支出／収入」を選び、金額とカテゴリを入れて「記録する」を押すだけ。月ごとの収入・支出・収支が自動で集計され、「カテゴリ別」で何にいくら使ったかがひと目でわかります。月の予算を設定すれば、残りの金額も表示されます。</p>
+<h2>アプリのように使う（ホーム画面に追加）</h2>
+<p>iPhoneはSafariの共有ボタンから「ホーム画面に追加」、AndroidはChromeのメニューから「アプリをインストール」または「ホーム画面に追加」を選ぶと、アプリのようにすぐ開けます。登録・ログインは不要で、一度開けばオフラインでも使えます。</p>
+<h2>データとプライバシー</h2>
+<p>記録はお使いの端末のブラウザ内（localStorage）にだけ保存され、外部には送信されません。「バックアップ保存」で書き出したファイルを別の端末で「バックアップ読込」すれば、データを移せます。「CSVで書き出し」したファイルはExcelやGoogleスプレッドシートで開けます。</p>
+<h2>家計簿を続けるコツ</h2>
+<p>最初からカテゴリを細かく分けすぎず、レシートをもらったその場で金額だけ入れるのが長続きのコツです。月末に「カテゴリ別」を見て、一番大きい支出から見直してみましょう。</p>
