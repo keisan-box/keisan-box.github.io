@@ -240,7 +240,7 @@ for(let i=0;i<3;i++)heart(30+i*30,184,i<S.hearts);
 const done=S.pounds%8;for(let i=0;i<8;i++){const x=180-70+i*20;ctx.fillStyle=i<done?'#fff':'rgba(255,255,255,.35)';ctx.strokeStyle='rgba(90,50,20,.5)';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(x,556,7,5,0,0,7);ctx.fill();ctx.stroke()}
 if(S.combo>1){ctx.save();ctx.translate(W-62,184);ctx.rotate(.06);ctx.fillStyle='#e8507a';ctx.beginPath();ctx.roundRect(-48,-16,96,30,15);ctx.fill();ctx.fillStyle='#fff';ctx.font='900 15px system-ui,sans-serif';ctx.textAlign='center';ctx.fillText(`${S.combo} COMBO`,0,5);ctx.restore()}
 if(S.banner){const b=S.banner,k=Math.min(1,(1.5-b.life)*5),sc=k<1?.5+k*.6:1.1;ctx.save();ctx.globalAlpha=Math.min(1,b.life*2);ctx.translate(W/2,230);ctx.scale(sc,sc);ctx.textAlign='center';ctx.font='900 32px system-ui,sans-serif';ctx.lineWidth=10;ctx.strokeStyle='#e04a4a';ctx.strokeText(b.s,0,0);ctx.fillStyle='#fff';ctx.fillText(b.s,0,0);ctx.restore()}
-if(S.made===0&&S.pounds<3){const k=.6+.4*Math.sin(S.t*6);ctx.globalAlpha=k;ctx.textAlign='center';ctx.font='bold 18px system-ui,sans-serif';ctx.lineWidth=5;ctx.strokeStyle='#fff';ctx.strokeText(T.hint,W/2,226);ctx.fillStyle='#e8507a';ctx.fillText(T.hint,W/2,226);ctx.globalAlpha=1}}
+if(S.made===0&&S.pounds<3){const k=.6+.4*Math.sin(S.t*6);ctx.globalAlpha=k;ctx.textAlign='center';ctx.font='bold 18px system-ui,sans-serif';ctx.lineWidth=5;ctx.strokeStyle='#fff';ctx.strokeText(T.hint,W/2,200);ctx.fillStyle='#e8507a';ctx.fillText(T.hint,W/2,200);ctx.globalAlpha=1}}
 ctx.restore()}
 function update(dt){if(!S||adPause)return;if(state==='play'&&!S.dead){S.t+=dt;fill();
 if(ac)for(const b of S.beats){if(!b.cued&&b.t-S.t<.12){b.cued=true;if(b.t>S.t-.05)cue(b,ac.currentTime+Math.max(0,b.t-S.t))}}
@@ -253,7 +253,8 @@ S.texts.forEach(t=>{t.y-=40*dt;t.life-=dt});S.texts=S.texts.filter(t=>t.life>0);
 S.rings.forEach(r=>{r.r+=140*dt;r.life-=dt});S.rings=S.rings.filter(r=>r.life>0);S.flash=Math.max(0,S.flash-dt);if(S.banner&&(S.banner.life-=dt)<=0)S.banner=null}
 function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;update(dt);render();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
-if(PORTAL&&!GDP){$('title').hidden=true;(async()=>{try{if(SDK){await SDK.init()}}catch(e){}start('free')})()}else showTitle();
+// リズムゲームは何もしないと数秒で終わるので、ゲームサイト版でもタイトル画面から始める
+if(PORTAL&&!GDP){(async()=>{try{if(SDK){await SDK.init()}}catch(e){}})()}showTitle();
 if(location.hash==='#debug')window.__m=()=>({state,t:S&&S.t,score:S&&S.score,made:S&&S.made,hearts:S&&S.hearts,next:S?S.beats.filter(b=>!b.done).slice(0,3).map(b=>({ty:b.ty,dt:b.t-S.t})):[]});
 })();
 </script></body></html>
