@@ -39,9 +39,9 @@ const $=id=>document.getElementById(id);
 const PF=window.MOCHI_PLATFORM||'web',SDK=PF==='crazygames'&&window.CrazyGames?window.CrazyGames.SDK:null,PORTAL=PF!=='web';
 const JA=!PORTAL||/^ja/i.test(navigator.language||'');
 const T=JA?{title:'まるもちタワー',lead:'ゆれる おもちを タップで落として<br>どこまで高く積めるかな？',play:'あそぶ',daily:'今日のチャレンジ',retry:'もう一回',share:'結果をシェア',top:'タイトルへ',revive:'▶ 広告を見て続ける',
-free:'フリープレイ',pts:n=>n+' 点',fell:'おもちが落ちちゃった…',fall2:'タワーがくずれた…',lv:n=>n+'段',rec:'🎉 自己ベスト更新！',best:n=>`ベスト ${n} 点`,bests:(b,d)=>`ベスト ${b} 点 ／ 今日のチャレンジ ${d} 点`,perfect:'ぴったり！',dailyOf:d=>`今日のチャレンジ（${d}）`}
+free:'フリープレイ',pts:n=>n+' 点',fell:'おもちが落ちちゃった…',fall2:'タワーがくずれた…',lv:n=>n+'段',rec:'🎉 自己ベスト更新！',best:n=>`ベスト ${n} 点`,bests:(b,d)=>`ベスト ${b} 点 ／ 今日のチャレンジ ${d} 点`,perfect:'ぴったり！',hint:'👆 タップで落とす！',dailyOf:d=>`今日のチャレンジ（${d}）`}
 :{title:'Mochi Tower',lead:'Tap to drop the swinging mochi.<br>How high can you stack?',play:'Play',daily:'Daily Challenge',retry:'Play again',share:'Share',top:'Title',revive:'▶ Watch ad to continue',
-free:'Free play',pts:n=>n+' pts',fell:'The mochi fell off…',fall2:'The tower toppled…',lv:n=>n+(n===1?' floor':' floors'),rec:'🎉 New best!',best:n=>`Best ${n} pts`,bests:(b,d)=>`Best ${b} / Today ${d}`,perfect:'Perfect!',dailyOf:d=>`Daily Challenge (${d})`};
+free:'Free play',pts:n=>n+' pts',fell:'The mochi fell off…',fall2:'The tower toppled…',lv:n=>n+(n===1?' floor':' floors'),rec:'🎉 New best!',best:n=>`Best ${n} pts`,bests:(b,d)=>`Best ${b} / Today ${d}`,perfect:'Perfect!',hint:'👆 Tap to drop!',dailyOf:d=>`Daily Challenge (${d})`};
 [['tTitle','title'],['tLead','lead'],['bFree','play'],['bDaily','daily'],['bDaily2','daily'],['bRetry','retry'],['bShare','share'],['bTop','top'],['bRevive','revive']].forEach(([id,k])=>$(id).innerHTML=T[k]);
 if(PORTAL){$('bShare').hidden=true;$('bTop').hidden=true;$('bDaily2').hidden=false}
 // SDK（ゲームサイト版だけ）。自サイト版では何もしない
@@ -167,6 +167,7 @@ ctx.textAlign='center';S.texts.forEach(t=>{ctx.globalAlpha=Math.min(1,t.life*1.5
 // スコア
 if(state==='play'){ctx.font='bold 44px system-ui,sans-serif';ctx.lineWidth=7;ctx.strokeStyle='rgba(255,255,255,.9)';ctx.strokeText(S.score,W/2,62);ctx.fillStyle='#7a4b2a';ctx.fillText(S.score,W/2,62);
 ctx.font='bold 14px system-ui,sans-serif';ctx.fillStyle='#5b3b22';ctx.fillText(`${T.lv(S.h)}${mode==='daily'?'・'+T.daily:''}`,W/2,84)}
+if(state==='play'&&S.h===0&&S.cur){const k=.6+.4*Math.sin(S.t*5);ctx.globalAlpha=k;ctx.font='bold 22px system-ui,sans-serif';ctx.lineWidth=6;ctx.strokeStyle='#fff';ctx.strokeText(T.hint,W/2,H-GROUND-200);ctx.fillStyle='#e8507a';ctx.fillText(T.hint,W/2,H-GROUND-200);ctx.globalAlpha=1}
 ctx.restore()}
 
 function update(dt){if(!S||adPause)return;S.t+=dt;S.shake=Math.max(0,S.shake-dt);
