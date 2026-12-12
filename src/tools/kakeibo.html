@@ -19,7 +19,9 @@
 .kb-it .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kb-it select{font-size:.85rem;padding:.15rem .2rem;max-width:7.5em}.kb-it .a{white-space:nowrap;width:5.5em;text-align:right}
 .kb-chips{display:flex;flex-wrap:wrap;gap:.3rem;margin:.5rem 0}.kb-chips span{background:#eef3fd;border-radius:999px;padding:.15rem .6rem;font-size:.9rem}
 .kb-ok{width:100%;font-size:1.15rem;padding:.8rem;margin-top:.6rem;font-weight:700;border-radius:10px}
-details summary{cursor:pointer;color:#2f6fde;margin:.4rem 0}.kb-note{font-size:.85rem;color:#616e7c}
+details summary{cursor:pointer;color:#2f6fde;margin:.4rem 0}
+.kb-pr{border:1px dashed #cbd2d9;border-radius:10px;padding:.7rem .9rem;margin:1rem 0;background:#fff;font-size:.95rem}.kb-pr b{display:block;margin-bottom:.3rem}
+.kb-pr small.tag{display:inline-block;background:#e4e7eb;color:#52606d;border-radius:4px;padding:0 .35rem;margin-right:.4rem;font-size:.75rem}.kb-pr ul{margin:.2rem 0 0;padding-left:1.2rem}.kb-pr li{margin:.15rem 0}.kb-note{font-size:.85rem;color:#616e7c}
 </style>
 <div class="tool">
 <div class="kb-main"><label class="kb-cam">📷 レシートを撮る<input id="kbPhoto" type="file" accept="image/*" hidden></label><button id="kbHand" class="kb-hand">✏️ 手入力</button></div>
@@ -53,6 +55,7 @@ details summary{cursor:pointer;color:#2f6fde;margin:.4rem 0}.kb-note{font-size:.
 <p class="kb-note">データはこの端末のブラウザ内だけに保存されます（サーバーには送信されません）。機種変更やブラウザのデータ削除の前に「バックアップ保存」をしてください。</p>
 <p><button id="kbClr" style="background:#d64545">全データを削除</button></p>
 </div>
+<div class="kb-pr" id="kbPr"></div>
 
 <script src="receipt.js"></script>
 <script>
@@ -77,12 +80,23 @@ function render(){
  }else $('kbBudgetBox').innerHTML='<small class="kb-note">「設定・保存」で月の予算を決めると、残りが表示されます。</small>';
  $('kbList').innerHTML=its.length?its.map(i=>`<li><span class="d">${+i.date.slice(5,7)}/${+i.date.slice(8)}</span><span class="m">${esc(i.cat)}${i.store||i.memo?' <small>'+esc([i.store,i.memo].filter(Boolean).join(' ')) +'</small>':''}</span><span class="a ${i.type==='in'?'kb-in':'kb-ex'}">${i.type==='in'?'+':'-'}${yen(i.amt)}</span><button data-id="${i.id}" aria-label="削除">✕</button></li>`).join(''):'<li class="kb-note">この月の記録はまだありません。上のフォームから記録しましょう。</li>';
  const by={};its.filter(i=>i.type==='ex').forEach(i=>by[i.cat]=(by[i.cat]||0)+i.amt);
- const arr=Object.entries(by).sort((a,b)=>b[1]-a[1]),mx=arr.length?arr[0][1]:1;
+ const arr=Object.entries(by).sort((a,b)=>b[1]-a[1]),mx=arr.length?arr[0][1]:1;renderPr(arr.length?arr[0][0]:'');
  const bs={};its.filter(i=>i.type==='ex').forEach(i=>{const k=i.store||i.memo||'（お店なし）';bs[k]=bs[k]||{v:0,n:new Set()};bs[k].v+=i.amt;bs[k].n.add(i.rid||i.id)});
  const sa=Object.entries(bs).sort((a,b)=>b[1].v-a[1].v),smx=sa.length?sa[0][1].v:1;
  $('kbShops').innerHTML=sa.length?'<p class="kb-note">お店ごとの支出合計（回数）</p>'+sa.map(([c,o])=>`<div class="kb-bar"><span>${esc(c)}</span><i style="width:${o.v/smx*100}%"></i><span>${yen(o.v)} <small>${o.n.size}回</small></span></div>`).join(''):'<p class="kb-note">この月の支出はまだありません。</p>';
  $('kbCats').innerHTML=arr.length?'<p class="kb-note">支出のカテゴリ別合計（割合）</p>'+arr.map(([c,v])=>`<div class="kb-bar"><span>${esc(c)}</span><i style="width:${v/mx*100}%"></i><span>${yen(v)} <small>${Math.round(v/exp*100)}%</small></span></div>`).join(''):'<p class="kb-note">この月の支出はまだありません。</p>';
 }
+
+// ---- 節約のヒント（PR：楽天アフィリエイト）。今月いちばん支出が多いカテゴリに合わせて出す ----
+const AFF='5ab53af7.f9a63839.5ab53b03.8e1ba02d',aff=u=>`https://hb.afl.rakuten.co.jp/hgc/${AFF}/?pc=${encodeURIComponent(u)}&m=${encodeURIComponent(u)}`,srch=k=>`https://search.rakuten.co.jp/search/mall/${encodeURIComponent(k)}/`;
+const FURU=['楽天ふるさと納税で、食費や日用品を返礼品でまかなう','https://event.rakuten.co.jp/furusato/'];
+const RECO={'食費':[['お米 5kg 送料無料 を比べる',srch('お米 5kg 送料無料')],['水・お茶を箱でまとめ買い',srch('水 2L 箱 送料無料')],FURU],
+ '日用品':[['トイレットペーパーをまとめ買い',srch('トイレットペーパー まとめ買い 送料無料')],['洗剤の詰め替え（大容量）',srch('洗剤 詰め替え 大容量')],FURU],
+ '水道光熱':[['節水シャワーヘッドを見る',srch('節水 シャワーヘッド')],['LED電球に替えて電気代を下げる',srch('LED電球')],FURU],
+ '衣服・美容':[['シャンプー・化粧品を詰め替えで',srch('シャンプー 詰め替え 大容量')],FURU],
+ '交際費':[['家飲み用のお酒をまとめ買い',srch('ビール ケース 送料無料')],FURU]};
+function renderPr(top){const list=(RECO[top]||[FURU,['楽天市場の売れ筋ランキングを見る','https://ranking.rakuten.co.jp/']]);
+ $('kbPr').innerHTML=`<b><small class="tag">PR</small>${top?`今月いちばん多い「${esc(top)}」を少しおトクに`:'家計の節約に'}</b><ul>${list.map(([t,u,own])=>`<li><a href="${own?u:aff(u)}" target="_blank" rel="${own?'noopener':'sponsored nofollow noopener'}">${esc(t)}</a></li>`).join('')}</ul><small class="kb-note">楽天市場のページに移動します。リンク経由の購入で当サイトに紹介料が入ることがあります。家計簿のデータは送信されません。</small>`;}
 function dl(name,text,mime){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 $('kbTEx').onclick=()=>setType('ex');$('kbTIn').onclick=()=>setType('in');
 $('kbPrev').onclick=()=>shift(-1);$('kbNext').onclick=()=>shift(1);
@@ -193,5 +207,10 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catc
 <p>iPhoneはSafariの共有ボタンから「ホーム画面に追加」、AndroidはChromeのメニューから「アプリをインストール」または「ホーム画面に追加」を選ぶと、アプリのようにすぐ開けます。登録・ログインは不要で、一度開けばオフラインでも使えます。</p>
 <h2>データとプライバシー</h2>
 <p>レシートの写真の読み取りもすべて端末の中で行い、写真はどこにも送信・保存されません。記録はお使いの端末のブラウザ内（localStorage）にだけ保存され、外部には送信されません。「バックアップ保存」で書き出したファイルを別の端末で「バックアップ読込」すれば、データを移せます。「CSVで書き出し」したファイルはExcelやGoogleスプレッドシートで開けます。</p>
+<h2>よくある質問</h2>
+<h3>本当に無料ですか？登録は必要ですか？</h3><p>無料で、会員登録もログインも不要です。開いてすぐに使えます。</p>
+<h3>レシートの写真はどこかに送られますか？</h3><p>送られません。文字の読み取りはスマホやパソコンの中で行い、写真も保存しません。</p>
+<h3>読み取りを間違えたときは？</h3><p>記録の前に「品目・カテゴリを確認／直す」を開けば、お店・日付・合計・カテゴリを直せます。直したカテゴリは覚えて、次から自動で使います。</p>
+<h3>機種変更したらデータはどうなりますか？</h3><p>「設定・保存」の「バックアップ保存」でファイルを書き出し、新しい端末で「バックアップ読込」すれば移せます。</p>
 <h2>家計簿を続けるコツ</h2>
 <p>最初からカテゴリを細かく分けすぎず、レシートをもらったその場で金額だけ入れるのが長続きのコツです。月末に「カテゴリ別」を見て、一番大きい支出から見直してみましょう。</p>
