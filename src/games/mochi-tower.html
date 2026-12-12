@@ -36,19 +36,25 @@ const W=360,H=640,GROUND=90;
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),box=document.getElementById('game');
 const $=id=>document.getElementById(id);
 // --- 配信先（web=自サイト / crazygames）と言語 ---
-const PF=window.MOCHI_PLATFORM||'web',SDK=PF==='crazygames'&&window.CrazyGames?window.CrazyGames.SDK:null,PORTAL=PF!=='web';
+const PF=window.MOCHI_PLATFORM||'web',SDK=PF==='crazygames'&&window.CrazyGames?window.CrazyGames.SDK:null,PORTAL=PF!=='web',GDP=PF==='gamedistribution';
 const JA=!PORTAL||/^ja/i.test(navigator.language||'');
 const T=JA?{title:'まるもちタワー',lead:'ゆれる おもちを タップで落として<br>どこまで高く積めるかな？',play:'あそぶ',daily:'今日のチャレンジ',retry:'もう一回',share:'結果をシェア',top:'タイトルへ',revive:'▶ 広告を見て続ける',
 free:'フリープレイ',pts:n=>n+' 点',fell:'おもちが落ちちゃった…',fall2:'タワーがくずれた…',lv:n=>n+'段',rec:'🎉 自己ベスト更新！',best:n=>`ベスト ${n} 点`,bests:(b,d)=>`ベスト ${b} 点 ／ 今日のチャレンジ ${d} 点`,perfect:'ぴったり！',hint:'👆 タップで落とす！',dailyOf:d=>`今日のチャレンジ（${d}）`}
 :{title:'Mochi Tower',lead:'Tap to drop the swinging mochi.<br>How high can you stack?',play:'Play',daily:'Daily Challenge',retry:'Play again',share:'Share',top:'Title',revive:'▶ Watch ad to continue',
 free:'Free play',pts:n=>n+' pts',fell:'The mochi fell off…',fall2:'The tower toppled…',lv:n=>n+(n===1?' floor':' floors'),rec:'🎉 New best!',best:n=>`Best ${n} pts`,bests:(b,d)=>`Best ${b} / Today ${d}`,perfect:'Perfect!',hint:'👆 Tap to drop!',dailyOf:d=>`Daily Challenge (${d})`};
 [['tTitle','title'],['tLead','lead'],['bFree','play'],['bDaily','daily'],['bDaily2','daily'],['bRetry','retry'],['bShare','share'],['bTop','top'],['bRevive','revive']].forEach(([id,k])=>$(id).innerHTML=T[k]);
-if(PORTAL){$('bShare').hidden=true;$('bTop').hidden=true;$('bDaily2').hidden=false}
+if(PORTAL){$('bShare').hidden=true;$('bTop').hidden=!GDP;$('bDaily2').hidden=GDP}
 // SDK（ゲームサイト版だけ）。自サイト版では何もしない
+const gd=()=>GDP&&window.gdsdk&&typeof gdsdk.showAd==='function'?gdsdk:null;
+let gdReward=false;// GameDistribution：報酬はリワード広告を最後まで見たときだけ
+if(GDP)window.GD_EVENT=e=>{if(e.name==='SDK_GAME_PAUSE')adPause=true;else if(e.name==='SDK_GAME_START')adPause=false;else if(e.name==='SDK_REWARDED_WATCH_COMPLETE')gdReward=true};
 const sdkOK=()=>!!(SDK&&SDK.environment!=='disabled'&&SDK.environment!=='uninitialized');
+const canReward=()=>sdkOK()||!!gd();
 const plat={start(){if(sdkOK())try{SDK.game.gameplayStart()}catch(e){}},stop(){if(sdkOK())try{SDK.game.gameplayStop()}catch(e){}},happy(){if(sdkOK())try{SDK.game.happytime()}catch(e){}},
 sdkMute(){try{return sdkOK()&&SDK.game.settings.muteAudio}catch(e){return false}},
-ad(type,done,fail){if(!sdkOK()){(type==='rewarded'?fail:done)();return}adPause=true;let ended=false;const end=ok=>{if(ended)return;ended=true;adPause=false;ok?done():fail()};
+ad(type,done,fail){const g=gd();if(g){adPause=true;gdReward=false;const fin=ok=>{adPause=false;ok?done():fail()};
+(type==='rewarded'?g.showAd('rewarded').then(()=>fin(gdReward),()=>fin(false)):g.showAd().then(()=>fin(true),()=>fin(true)));return}
+if(!sdkOK()){(type==='rewarded'?fail:done)();return}adPause=true;let ended=false;const end=ok=>{if(ended)return;ended=true;adPause=false;ok?done():fail()};
 try{SDK.ad.requestAd(type,{adStarted(){adPause=true},adFinished(){end(true)},adError(){end(type!=='rewarded')}})}catch(e){end(type!=='rewarded')}}};
 let adPause=false;
 function fit(){const r=box.getBoundingClientRect(),d=window.devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;ctx.setTransform(cv.width/W,0,0,cv.height/H,0,0);}
@@ -120,12 +126,12 @@ const total=store.get('plays',0)+1;store.set('plays',total);
 if(rec&&prev>0)plat.happy();
 setTimeout(()=>{state='over';$('oMode').textContent=mode==='daily'?T.dailyOf(today()):T.free;
 $('oScore').textContent=T.pts(S.score);$('oMsg').textContent=`${msg}　${T.lv(S.h)}`;
-$('oBest').textContent=rec&&prev>0?T.rec:T.best(Math.max(prev,S.score));$('bRevive').hidden=!(sdkOK()&&!S.revived&&S.h>=3);$('over').hidden=false},900)}
+$('oBest').textContent=rec&&prev>0?T.rec:T.best(Math.max(prev,S.score));$('bRevive').hidden=!(canReward()&&!S.revived&&S.h>=3);$('over').hidden=false},900)}
 // 広告を見たら1回だけ、崩れる前のタワーから続けられる
 function revive(){if(!S||S.revived||!S.snap)return;$('bRevive').hidden=true;
 plat.ad('rewarded',()=>{const z=S.snap;Object.assign(S,{tower:z.tower,score:z.score,combo:0,h:z.h,fallers:[],fall:null,dead:false,revived:true});S.cur=newMochi();state='play';$('over').hidden=true;plat.start()},()=>{})}
 // ゲームサイト版：やり直す前に広告（間隔はSDKが管理）
-const again=m=>{if(PORTAL&&S)plat.ad('midgame',()=>start(m),()=>start(m));else start(m)};
+const again=m=>{if(PORTAL&&(S||GDP))plat.ad('midgame',()=>start(m),()=>start(m));else start(m)};
 
 function share(){const txt=`まるもちタワーで ${S.score}点（${S.h}段）積んだよ🍡${mode==='daily'?`\n今日のチャレンジ ${today()}`:''}\n#まるもちタワー`;const url=location.href.split('#')[0];
 if(navigator.share){navigator.share({text:txt,url}).catch(()=>{})}else open('https://twitter.com/intent/tweet?text='+encodeURIComponent(txt)+'&url='+encodeURIComponent(url),'_blank','noopener')}
@@ -133,7 +139,7 @@ if(navigator.share){navigator.share({text:txt,url}).catch(()=>{})}else open('htt
 // --- 入力 ---
 cv.addEventListener('pointerdown',e=>{e.preventDefault();if(ac&&ac.state==='suspended')ac.resume();drop()});
 addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='Enter'){if(state==='play'){e.preventDefault();drop()}}});
-$('bFree').onclick=()=>start('free');$('bDaily').onclick=()=>start('daily');$('bRetry').onclick=()=>again(mode);$('bDaily2').onclick=()=>again('daily');$('bRevive').onclick=revive;$('bShare').onclick=share;
+$('bFree').onclick=()=>again('free');$('bDaily').onclick=()=>again('daily');$('bRetry').onclick=()=>again(mode);$('bDaily2').onclick=()=>again('daily');$('bRevive').onclick=revive;$('bShare').onclick=share;
 $('bTop').onclick=()=>{state='title';showTitle()};
 function showTitle(){$('over').hidden=true;$('title').hidden=false;const b=store.get('best',0),d=store.get('daily_'+today(),0);
 $('bestT').textContent=T.bests(b,d)}
@@ -180,7 +186,7 @@ S.texts.forEach(t=>{t.wy+=40*dt;t.life-=dt});S.texts=S.texts.filter(t=>t.life>0)
 const target=Math.max(0,topY()-260);S.cam+=(target-S.cam)*Math.min(1,dt*4)}
 function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;update(dt);render();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
-if(PORTAL){$('title').hidden=true;(async()=>{try{if(SDK){await SDK.init()}}catch(e){}start('free')})()}else showTitle();
+if(PORTAL&&!GDP){$('title').hidden=true;(async()=>{try{if(SDK){await SDK.init()}}catch(e){}start('free')})()}else showTitle();
 if(location.hash==='#debug')window.__m=()=>({state,x:S&&S.cur?curX():null,top:S?top().x:null,score:S&&S.score,lv:S&&level(),falling:!!(S&&S.fall)});
 })();
 </script>
