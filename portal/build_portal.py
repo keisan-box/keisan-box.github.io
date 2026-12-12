@@ -11,6 +11,7 @@ SDKS = {'crazygames': '<script src="https://sdk.crazygames.com/crazygames-sdk-v3
                             '(function(d,s,id){var js,f=d.getElementsByTagName(s)[0];if(d.getElementById(id))return;js=d.createElement(s);js.id=id;'
                             'js.src="https://html5.api.gamedistribution.com/main.min.js";f.parentNode.insertBefore(js,f)})(document,"script","gamedistribution-jssdk");</script>'}
 GAMES = {'mochi-tower': 'Mochi Tower', 'mochi-pound': 'Mochi Pound'}
+BG = {'mochi-tower': 'linear-gradient(#8ccdff,#d7f0ff)', 'mochi-pound': 'linear-gradient(#ffe2b8,#d9c48f)'}  # ゲームの左右に見える背景
 
 def build(platform):
     for slug, title in GAMES.items():
@@ -20,7 +21,7 @@ def build(platform):
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>{title}</title>{SDKS.get(platform, '').replace('%r', repr(GD_ID))}<script>window.MOCHI_PLATFORM={platform!r};</script>
 <style>html,body{{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;
-user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:linear-gradient(#8ccdff,#d7f0ff)}}
+user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:{BG[slug]}}}
 body{{display:flex;align-items:center;justify-content:center}}
 .game{{width:min(100vw,100vh*9/16)!important;height:min(100vh,100vw*16/9);border-radius:0!important;box-shadow:none!important}}
 button{{font:inherit;border:0;color:#fff;background:#2f6fde;cursor:pointer}}</style></head>
