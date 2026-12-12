@@ -44,7 +44,8 @@ for g in games:
 
 cats = {'無料ゲーム': games} if games else {}
 for t in tools: cats.setdefault(t['cat'], []).append(t)
-body = f'<h1>{e(cfg["site_name"])}</h1><p>{e(cfg["description"])}</p>' + ''.join(
+feat = [t for t in tools if t.get('featured')]
+body = f'<h1>{e(cfg["site_name"])}</h1><p>{e(cfg["description"])}</p>' + (f'<h2>おすすめ</h2><ul class="grid feat">{"".join(card(t, "") for t in feat)}</ul>' if feat else '') + ''.join(
     f'<h2>{e(c)}</h2><ul class="grid">{"".join(card(t, "") for t in ts)}</ul>' for c, ts in cats.items()) + ad()
 page('', f'{cfg["site_name"]}｜無料の計算・変換ツール集', cfg['description'], body, {"@context":"https://schema.org","@type":"WebSite","name":cfg['site_name'],"url":url+'/'})
 
