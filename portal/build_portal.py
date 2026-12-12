@@ -10,7 +10,7 @@ SDKS = {'crazygames': '<script src="https://sdk.crazygames.com/crazygames-sdk-v3
         'gamedistribution': '<script>window.GD_OPTIONS={gameId:%r,onEvent:function(e){window.GD_EVENT&&window.GD_EVENT(e)}};'
                             '(function(d,s,id){var js,f=d.getElementsByTagName(s)[0];if(d.getElementById(id))return;js=d.createElement(s);js.id=id;'
                             'js.src="https://html5.api.gamedistribution.com/main.min.js";f.parentNode.insertBefore(js,f)})(document,"script","gamedistribution-jssdk");</script>'}
-GAMES = {'mochi-tower': 'Mochi Tower'}
+GAMES = {'mochi-tower': 'Mochi Tower', 'mochi-pound': 'Mochi Pound'}
 
 def build(platform):
     for slug, title in GAMES.items():
