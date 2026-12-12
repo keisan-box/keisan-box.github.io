@@ -1,0 +1,199 @@
+<style>
+.game{position:relative;width:min(100%,420px,calc((100svh - 16px)*9/16));margin:0 auto;aspect-ratio:9/16;border-radius:14px;overflow:hidden;box-shadow:0 4px 18px rgba(0,0,0,.15);background:#bfe6ff;user-select:none;-webkit-user-select:none;touch-action:none}
+.game canvas{display:block;width:100%;height:100%;touch-action:none}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:14%!important;gap:.6rem;background:rgba(255,255,255,.72);text-align:center;padding:1rem}
+.ov[hidden]{display:none}.ov h2{border:0;margin:0;padding:0;font-size:1.7rem;color:#7a4b2a}
+.ov p{margin:0}.ov button{min-width:12em;padding:.6rem 1rem;border-radius:999px;font-weight:700;font-size:1.05rem}
+.ov .sub{background:#fff;color:#2f6fde;border:2px solid #2f6fde}.ov .x{background:#111}
+.ov .rv{background:#e8507a}.ov .score{font-size:2.6rem;font-weight:800;color:#7a4b2a;line-height:1.1}
+.mute{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.8);color:#333;border-radius:999px;padding:.2rem .55rem;font-size:1rem}
+</style>
+<div class="game" id="game">
+<canvas id="cv"></canvas>
+<button class="mute" id="mute" aria-label="音のオン・オフ">🔊</button>
+<div class="ov" id="title">
+<h2 id="tTitle">もちつきリズム</h2>
+<p id="tLead">ゆれる おもちを タップで落として<br>どこまで高く積めるかな？</p>
+<p id="bestT"></p>
+<button id="bFree">あそぶ</button>
+<button class="sub" id="bDaily">今日のチャレンジ</button>
+</div>
+<div class="ov" id="over" hidden>
+<p id="oMode"></p>
+<div class="score" id="oScore"></div>
+<p id="oMsg"></p>
+<p id="oBest"></p>
+<button class="rv" id="bRevive" hidden>▶ 広告を見て続ける</button>
+<button id="bRetry">もう一回</button>
+<button class="sub" id="bDaily2" hidden>今日のチャレンジ</button>
+<button class="x" id="bShare">結果をシェア</button>
+<button class="sub" id="bTop">タイトルへ</button>
+</div>
+</div>
+<script>
+(()=>{
+const W=360,H=640,GROUND=90;
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),box=document.getElementById('game');
+const $=id=>document.getElementById(id);
+// --- 配信先（web=自サイト / crazygames）と言語 ---
+const PF=window.MOCHI_PLATFORM||'web',SDK=PF==='crazygames'&&window.CrazyGames?window.CrazyGames.SDK:null,PORTAL=PF!=='web',GDP=PF==='gamedistribution';
+const JA=!PORTAL||/^ja/i.test(navigator.language||'');
+const T=JA?{title:'もちつきリズム',lead:'🔨が来たらタップでぺったん！<br>✋（相手の手）はついちゃダメ',play:'あそぶ',daily:'今日のチャレンジ',retry:'もう一回',share:'結果をシェア',top:'タイトルへ',revive:'▶ 広告を見て続ける',
+free:'フリープレイ',pts:n=>n+' 点',lv:n=>`おもち ${n}個`,rec:'🎉 自己ベスト更新！',best:n=>`ベスト ${n} 点`,bests:(b,d)=>`ベスト ${b} 点 ／ 今日のチャレンジ ${d} 点`,perfect:'ぺったん！',good:'いいね',miss:'つきそこね…',whiff:'からぶり',ouch:'いたっ！',
+ouchEnd:'手をついちゃった…',missEnd:'リズムがくずれた…',done:n=>`おもち ${n}個 できた！`,hint:'🔨が○に重なったらタップ！',dailyOf:d=>`今日のチャレンジ（${d}）`,
+shareTxt:(s,m)=>`もちつきリズムで ${s}点（おもち${m}個）🔨🍡`,tag:'#もちつきリズム'}
+:{title:'Mochi Pound',lead:'Tap when 🔨 reaches the circle.<br>Never pound the ✋ hand!',play:'Play',daily:'Daily Challenge',retry:'Play again',share:'Share',top:'Title',revive:'▶ Watch ad to continue',
+free:'Free play',pts:n=>n+' pts',lv:n=>`${n} mochi`,rec:'🎉 New best!',best:n=>`Best ${n} pts`,bests:(b,d)=>`Best ${b} / Today ${d}`,perfect:'Perfect!',good:'Good',miss:'Miss…',whiff:'Whiff',ouch:'Ouch!',
+ouchEnd:'You pounded the hand…',missEnd:'Lost the rhythm…',done:n=>`Mochi #${n} done!`,hint:'Tap when 🔨 hits the circle!',dailyOf:d=>`Daily Challenge (${d})`,
+shareTxt:(s,m)=>`I scored ${s} pts in Mochi Pound (${m} mochi) 🔨🍡`,tag:'#MochiPound'};
+[['tTitle','title'],['tLead','lead'],['bFree','play'],['bDaily','daily'],['bDaily2','daily'],['bRetry','retry'],['bShare','share'],['bTop','top'],['bRevive','revive']].forEach(([id,k])=>$(id).innerHTML=T[k]);
+if(PORTAL){$('bShare').hidden=true;$('bTop').hidden=!GDP;$('bDaily2').hidden=GDP}
+// SDK（ゲームサイト版だけ）。自サイト版では何もしない
+const gd=()=>GDP&&window.gdsdk&&typeof gdsdk.showAd==='function'?gdsdk:null;
+let gdReward=false;// GameDistribution：報酬はリワード広告を最後まで見たときだけ
+if(GDP)window.GD_EVENT=e=>{if(e.name==='SDK_GAME_PAUSE')adPause=true;else if(e.name==='SDK_GAME_START')adPause=false;else if(e.name==='SDK_REWARDED_WATCH_COMPLETE')gdReward=true};
+const sdkOK=()=>!!(SDK&&SDK.environment!=='disabled'&&SDK.environment!=='uninitialized');
+const canReward=()=>sdkOK()||!!gd();
+const plat={start(){if(sdkOK())try{SDK.game.gameplayStart()}catch(e){}},stop(){if(sdkOK())try{SDK.game.gameplayStop()}catch(e){}},happy(){if(sdkOK())try{SDK.game.happytime()}catch(e){}},
+sdkMute(){try{return sdkOK()&&SDK.game.settings.muteAudio}catch(e){return false}},
+ad(type,done,fail){const g=gd();if(g){adPause=true;gdReward=false;const fin=ok=>{adPause=false;ok?done():fail()};
+(type==='rewarded'?g.showAd('rewarded').then(()=>fin(gdReward),()=>fin(false)):g.showAd().then(()=>fin(true),()=>fin(true)));return}
+if(!sdkOK()){(type==='rewarded'?fail:done)();return}adPause=true;let ended=false;const end=ok=>{if(ended)return;ended=true;adPause=false;ok?done():fail()};
+try{SDK.ad.requestAd(type,{adStarted(){adPause=true},adFinished(){end(true)},adError(){end(type!=='rewarded')}})}catch(e){end(type!=='rewarded')}}};
+let adPause=false;
+function fit(){const r=box.getBoundingClientRect(),d=window.devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;ctx.setTransform(cv.width/W,0,0,cv.height/H,0,0);}
+addEventListener('resize',fit);fit();
+
+// --- 保存 ---
+const store={get(k,d){try{const v=localStorage.getItem('pound_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('pound_'+k,JSON.stringify(v))}catch(e){}}};
+const today=()=>{const d=new Date(Date.now()+9*3600e3);return d.toISOString().slice(0,10)};// 日本時間の日付
+
+// --- 乱数（今日のチャレンジは日付で固定） ---
+function rngFrom(seed){let s=seed>>>0;return()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+const hash=str=>{let h=2166136261;for(const c of str){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
+
+// --- 音 ---
+let ac=null,muted=store.get('muted',false);
+$('mute').textContent=muted?'🔇':'🔊';
+$('mute').onclick=e=>{e.stopPropagation();muted=!muted;store.set('muted',muted);$('mute').textContent=muted?'🔇':'🔊'};
+function beep(f,dur=.08,type='sine',vol=.18,slide=0){if(muted||adPause||plat.sdkMute())return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur)}catch(e){}}
+
+// --- ゲーム状態 ---
+// 拍（beat）が右から流れてくる。🔨=つく（タップ）／✋=相手の手（つかない）
+let S=null,mode='free',rnd=Math.random,state='title',last=0;
+const PERF=.07,GOOD=.15,HANDW=.22,LEAD=2.2,HIT_X=74,TRACK_Y=590;
+const level=()=>S.made;
+const bpm=()=>Math.min(168,84+S.made*7);
+function pattern(){const m=S.made,P='P',Hh='H';
+const pool=m<1?[[P,Hh]]:m<3?[[P,Hh],[P,P,Hh],[P,Hh,Hh]]:m<6?[[P,P,Hh],[P,Hh,Hh],[P,P,P,Hh],[P,Hh],[P,Hh,P,P,Hh]]:[[P,P,Hh],[P,Hh,Hh],[P,P,P,Hh],[Hh,P,Hh],[P,P,Hh,Hh],[P,Hh,P,Hh,P,P,Hh]];
+return pool[Math.floor(rnd()*pool.length)]}
+function fill(){while(S.nextT<S.t+LEAD+.5){if(!S.queue.length)S.queue=pattern();const ty=S.queue.shift();S.beats.push({t:S.nextT,ty,done:false});S.nextT+=60/bpm()}}
+function start(m){mode=m;rnd=m==='daily'?rngFrom(hash('mochipound'+today())):Math.random;
+S={t:-1.6,beats:[],queue:[],nextT:0,score:0,combo:0,best:0,hearts:3,made:0,pounds:0,kine:0,sq:0,smooth:0,texts:[],parts:[],dead:false,shake:0,ouch:0,revived:false};
+fill();state='play';plat.start();const r=box.getBoundingClientRect();if(!PORTAL&&(r.top<0||r.bottom>innerHeight))box.scrollIntoView({block:'center',behavior:'smooth'});
+$('title').hidden=true;$('over').hidden=true;beep(520,.1,'triangle',.15,1.5)}
+const handIn=()=>{let a=0;for(const b of S.beats){if(b.ty!=='H')continue;const d=Math.abs(S.t-b.t);if(d<.42)a=Math.max(a,1-Math.max(0,d-.08)/.34)}return a};
+function pop(s,c,y=300){S.texts.push({s,c,life:.8,y})}
+function tap(){if(state!=='play'||S.dead)return;S.kine=1;// 杵を振り下ろす
+let best=null,bd=9;for(const b of S.beats){if(b.done)continue;const d=Math.abs(S.t-b.t);if(d<bd){bd=d;best=b}}
+if(best&&best.ty==='H'&&bd<HANDW)return ouch(best);
+if(best&&best.ty==='P'&&bd<GOOD){best.done=true;const perf=bd<=PERF;S.combo++;S.best=Math.max(S.best,S.combo);
+S.score+=(perf?3:1)*(1+Math.floor(S.combo/10));S.sq=.35;S.pounds++;S.smooth=Math.min(1,S.smooth+.125);
+pop(perf?T.perfect:T.good,perf?'#e8507a':'#2f6fde');beep(perf?140:120,.18,'sine',.32,.5);beep(perf?880+Math.min(S.combo,20)*20:600,.06,'triangle',.08);
+for(let i=0;i<(perf?12:6);i++)S.parts.push({x:180+(Math.random()-.5)*60,y:420,vx:(Math.random()-.5)*260,vy:-Math.random()*240-60,life:.6,c:perf?['#ffd34d','#ff8fb1','#fff'][i%3]:'#fff'});
+if(S.pounds%8===0){S.made++;S.smooth=0;S.hearts=Math.min(3,S.hearts+1);pop(T.done(S.made),'#7a4b2a',250);beep(660,.12,'sine',.2,1.5);setTimeout(()=>beep(990,.15,'sine',.2,1.3),120)}
+return}
+// どの拍とも合っていない空振り：コンボだけ切れる
+S.combo=0;pop(T.whiff,'#8a8a8a');beep(200,.06,'sine',.08)}
+function ouch(b){b.done=true;b.hit=true;S.ouch=.6;S.shake=.4;S.combo=0;pop(T.ouch,'#d33');beep(300,.25,'sawtooth',.15,.4);loseHeart(T.ouchEnd)}
+function loseHeart(msg){S.hearts--;if(S.hearts<=0)gameOver(msg)}
+function gameOver(msg){S.dead=true;plat.stop();beep(140,.4,'sawtooth',.15,.5);
+const key=mode==='daily'?'daily_'+today():'best';const prev=store.get(key,0),rec=S.score>prev;if(rec)store.set(key,S.score);
+store.set('plays',store.get('plays',0)+1);if(rec&&prev>0)plat.happy();
+setTimeout(()=>{state='over';$('oMode').textContent=mode==='daily'?T.dailyOf(today()):T.free;
+$('oScore').textContent=T.pts(S.score);$('oMsg').textContent=`${msg}　${T.lv(S.made)}`;
+$('oBest').textContent=rec&&prev>0?T.rec:T.best(Math.max(prev,S.score));$('bRevive').hidden=!(canReward()&&!S.revived&&S.made>=1);$('over').hidden=false},900)}
+// 広告を見たら1回だけ、ハート2つで続きから
+function revive(){if(!S||S.revived)return;$('bRevive').hidden=true;
+plat.ad('rewarded',()=>{Object.assign(S,{dead:false,revived:true,hearts:2,combo:0,beats:[],queue:[]});S.nextT=S.t+1.6;fill();state='play';$('over').hidden=true;plat.start()},()=>{})}
+const again=m=>{if(PORTAL&&(S||GDP))plat.ad('midgame',()=>start(m),()=>start(m));else start(m)};
+function share(){const txt=T.shareTxt(S.score,S.made)+(mode==='daily'?`\n${T.dailyOf(today())}`:'')+'\n'+T.tag;const url=location.href.split('#')[0];
+if(navigator.share){navigator.share({text:txt,url}).catch(()=>{})}else open('https://twitter.com/intent/tweet?text='+encodeURIComponent(txt)+'&url='+encodeURIComponent(url),'_blank','noopener')}
+
+// --- 入力 ---
+cv.addEventListener('pointerdown',e=>{e.preventDefault();if(ac&&ac.state==='suspended')ac.resume();tap()});
+addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='Enter'){if(state==='play'){e.preventDefault();if(!e.repeat)tap()}}});
+$('bFree').onclick=()=>again('free');$('bDaily').onclick=()=>again('daily');$('bRetry').onclick=()=>again(mode);$('bDaily2').onclick=()=>again('daily');$('bRevive').onclick=revive;$('bShare').onclick=share;
+$('bTop').onclick=()=>{state='title';showTitle()};
+function showTitle(){$('over').hidden=true;$('title').hidden=false;$('bestT').textContent=T.bests(store.get('best',0),store.get('daily_'+today(),0))}
+
+// --- 描画 ---
+function bg(){const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#ffe9c7');g.addColorStop(.62,'#ffd6a8');g.addColorStop(.62,'#d9c48f');g.addColorStop(1,'#c8b07a');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+// 紅白幕
+for(let i=0;i<12;i++){ctx.fillStyle=i%2?'#fff':'#e04a4a';ctx.fillRect(i*30,0,30,70)}ctx.fillStyle='rgba(0,0,0,.08)';ctx.fillRect(0,70,W,4);
+// 畳の目
+ctx.strokeStyle='rgba(120,90,40,.18)';ctx.lineWidth=1;for(let y=400;y<H;y+=14){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}}
+function usu(){ctx.fillStyle='#8a5a33';ctx.beginPath();ctx.moveTo(95,440);ctx.lineTo(265,440);ctx.lineTo(250,540);ctx.lineTo(110,540);ctx.closePath();ctx.fill();
+ctx.fillStyle='#6e4527';ctx.fillRect(104,500,152,8);ctx.fillRect(108,522,144,6);
+ctx.fillStyle='#a06b3d';ctx.beginPath();ctx.ellipse(180,440,86,22,0,0,7);ctx.fill();ctx.fillStyle='#5a3a20';ctx.beginPath();ctx.ellipse(180,442,72,15,0,0,7);ctx.fill()}
+function mochi(face){const sq=S?S.sq:0,sm=S?S.smooth:1;ctx.save();ctx.translate(180,446);ctx.scale(1+sq*.6,1-sq);
+ctx.beginPath();ctx.ellipse(0,-14,66,26,0,Math.PI,0);ctx.lineTo(66,-6);ctx.ellipse(0,-6,66,10,0,0,Math.PI);ctx.closePath();
+const g=ctx.createLinearGradient(0,-40,0,0);g.addColorStop(0,'#fffdf8');g.addColorStop(1,'#efe4d2');ctx.fillStyle=g;ctx.fill();ctx.strokeStyle='rgba(120,80,50,.3)';ctx.lineWidth=2;ctx.stroke();
+// つくほど つやつや
+ctx.fillStyle=`rgba(255,255,255,${.3+sm*.6})`;ctx.beginPath();ctx.ellipse(-24,-28,10+sm*8,4+sm*2,-.2,0,7);ctx.fill();
+// 顔
+ctx.fillStyle='#4a3426';ctx.strokeStyle='#4a3426';ctx.lineWidth=2;
+if(face==='ouch'){[-16,16].forEach(e=>{ctx.beginPath();ctx.moveTo(e-4,-22);ctx.lineTo(e+4,-18);ctx.moveTo(e+4,-22);ctx.lineTo(e-4,-18);ctx.stroke()})}
+else if(face==='happy'){[-16,16].forEach(e=>{ctx.beginPath();ctx.arc(e,-18,4,Math.PI*1.1,Math.PI*1.9);ctx.stroke()})}
+else{[-16,16].forEach(e=>{ctx.beginPath();ctx.arc(e,-20,2.6,0,7);ctx.fill()})}
+ctx.fillStyle='rgba(255,120,140,.45)';[-1,1].forEach(s=>{ctx.beginPath();ctx.ellipse(s*28,-13,6,3.5,0,0,7);ctx.fill()});
+ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(0,-15,3,.2,Math.PI-.2);ctx.stroke();ctx.restore()}
+function kine(){const k=S?S.kine:0;// 杵：k=1で振り下ろした瞬間、0で上に戻る
+const headY=S?(k>0?405-155*(1-k):250):250;
+ctx.save();ctx.strokeStyle='#b88a5a';ctx.lineWidth=12;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(150,headY-20);ctx.lineTo(70,headY-150);ctx.stroke();
+ctx.fillStyle='#c99b68';ctx.strokeStyle='#8a5a33';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(118,headY-44,92,44,12);ctx.fill();ctx.stroke();
+ctx.fillStyle='#b08050';ctx.fillRect(118,headY-30,92,6);ctx.restore()}
+function hand(a){if(a<=0)return;const x=W+40-(W+40-200)*a,y=420;ctx.save();ctx.fillStyle='#3d5a99';ctx.beginPath();ctx.roundRect(x+20,y-16,220,34,12);ctx.fill();// 袖
+ctx.fillStyle='#ffd7b8';ctx.strokeStyle='#d9a882';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y,30,20,0,0,7);ctx.fill();ctx.stroke();
+for(let i=0;i<4;i++){ctx.beginPath();ctx.roundRect(x-48,y-16+i*9,26,8,4);ctx.fill();ctx.stroke()}ctx.restore()}
+function track(){ctx.fillStyle='rgba(255,255,255,.75)';ctx.beginPath();ctx.roundRect(10,TRACK_Y-26,W-20,52,26);ctx.fill();
+ctx.strokeStyle='#e8507a';ctx.lineWidth=3;ctx.beginPath();ctx.arc(HIT_X,TRACK_Y,22,0,7);ctx.stroke();
+const sp=(W-HIT_X-20)/LEAD;ctx.textAlign='center';ctx.textBaseline='middle';
+for(const b of S.beats){const x=HIT_X+(b.t-S.t)*sp;if(x<-20||x>W+20)continue;if(b.done&&b.ty==='P')continue;
+if(b.ty==='P'){ctx.fillStyle=b.miss?'#bbb':'#ff9a3c';ctx.beginPath();ctx.arc(x,TRACK_Y,17,0,7);ctx.fill();ctx.font='18px system-ui,sans-serif';ctx.fillText('🔨',x,TRACK_Y+1)}
+else{ctx.globalAlpha=.85;ctx.font='24px system-ui,sans-serif';ctx.fillText('✋',x,TRACK_Y+1);ctx.globalAlpha=1}}
+ctx.textBaseline='alphabetic'}
+function render(){ctx.save();if(S&&S.shake>0)ctx.translate((Math.random()-.5)*10*S.shake,0);bg();usu();
+const a=S?handIn():0;const face=S&&S.ouch>0?'ouch':(S&&S.sq>.1?'happy':'');mochi(face);
+if(!S){hand(0);kine();ctx.restore();return}
+// つくタイミングの輪（次の🔨が近づくと縮む）
+const nb=S.beats.find(b=>!b.done&&b.ty==='P'&&b.t>S.t-GOOD);if(nb&&state==='play'){const d=nb.t-S.t;if(d<.8&&d>-GOOD){ctx.strokeStyle=`rgba(232,80,122,${Math.min(1,1-d)})`;ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(180,430,70+Math.max(0,d)*120,26+Math.max(0,d)*45,0,0,7);ctx.stroke()}}
+hand(a);kine();
+S.parts.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life/.6);ctx.fillStyle=p.c;ctx.fillRect(p.x-3,p.y-3,6,6)});ctx.globalAlpha=1;
+ctx.textAlign='center';S.texts.forEach(t=>{ctx.globalAlpha=Math.min(1,t.life*2);ctx.font='bold 24px system-ui,sans-serif';ctx.lineWidth=6;ctx.strokeStyle='#fff';ctx.strokeText(t.s,180,t.y);ctx.fillStyle=t.c;ctx.fillText(t.s,180,t.y)});ctx.globalAlpha=1;
+if(state==='play'){track();ctx.textAlign='center';ctx.font='bold 40px system-ui,sans-serif';ctx.lineWidth=7;ctx.strokeStyle='rgba(255,255,255,.95)';ctx.strokeText(S.score,W/2,122);ctx.fillStyle='#7a4b2a';ctx.fillText(S.score,W/2,122);
+ctx.font='bold 14px system-ui,sans-serif';ctx.fillStyle='#5b3b22';ctx.fillText(`${T.lv(S.made)}${S.combo>1?'　'+S.combo+' combo':''}${mode==='daily'?'・'+T.daily:''}`,W/2,144);
+ctx.textAlign='left';ctx.font='20px system-ui,sans-serif';ctx.fillText('❤️'.repeat(Math.max(0,S.hearts))+'🤍'.repeat(Math.max(0,3-S.hearts)),12,102);
+if(S.made===0&&S.pounds<3){const k=.6+.4*Math.sin(S.t*6);ctx.globalAlpha=k;ctx.textAlign='center';ctx.font='bold 18px system-ui,sans-serif';ctx.lineWidth=5;ctx.strokeStyle='#fff';ctx.strokeText(T.hint,W/2,200);ctx.fillStyle='#e8507a';ctx.fillText(T.hint,W/2,200);ctx.globalAlpha=1}}
+ctx.restore()}
+function update(dt){if(!S||adPause)return;if(state==='play'&&!S.dead){S.t+=dt;fill();
+for(const b of S.beats){if(b.done)continue;if(b.ty==='P'&&S.t>b.t+GOOD){b.done=true;b.miss=true;S.combo=0;pop(T.miss,'#8a8a8a');beep(180,.15,'square',.08,.6);loseHeart(T.missEnd);if(S.dead)break}
+else if(b.ty==='H'&&S.t>b.t+HANDW){b.done=true}}
+S.beats=S.beats.filter(b=>b.t>S.t-1)}
+S.shake=Math.max(0,S.shake-dt);S.ouch=Math.max(0,S.ouch-dt);S.kine=Math.max(0,S.kine-dt*4);S.sq*=Math.pow(.002,dt);
+S.parts.forEach(p=>{p.vy+=600*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt});S.parts=S.parts.filter(p=>p.life>0);
+S.texts.forEach(t=>{t.y-=40*dt;t.life-=dt});S.texts=S.texts.filter(t=>t.life>0)}
+function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;update(dt);render();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+if(PORTAL&&!GDP){$('title').hidden=true;(async()=>{try{if(SDK){await SDK.init()}}catch(e){}start('free')})()}else showTitle();
+if(location.hash==='#debug')window.__m=()=>({state,t:S&&S.t,score:S&&S.score,made:S&&S.made,hearts:S&&S.hearts,next:S?S.beats.filter(b=>!b.done).slice(0,3).map(b=>({ty:b.ty,dt:b.t-S.t})):[]});
+})();
+</script>
+
+<h2>遊び方</h2>
+<p>下のレーンを右から流れてくる🔨が、左の○に重なった瞬間にタップ（パソコンはクリックかスペースキー）して、おもちをつきます。ぴったりなら「ぺったん！」で3点。8回つくとおもちが1個できあがり、ハートが1つ回復します。</p>
+<p>✋が流れてきたときは、相手がおもちを返す番です。そこでタップすると手をついてしまい、ハートが減ります。🔨を見逃してもハートが減り、ハートがなくなるとゲームオーバー。おもちができるたびにテンポが上がります。</p>
+<h2>今日のチャレンジ</h2>
+<p>その日だけのリズムで遊べるモードです。全員が同じ並びなので、友だちと点数を比べられます。毎日0時（日本時間）に新しくなります。</p>
+<h2>コツ</h2>
+<ul><li>画面のおもちのまわりに出る輪が、縮みきったタイミングでタップすると合わせやすいです。</li><li>✋の次の🔨は焦りやすいので、レーンを見て先の並びを読んでおきましょう。</li><li>連続で成功すると10回ごとに点数の倍率が上がります。</li></ul>

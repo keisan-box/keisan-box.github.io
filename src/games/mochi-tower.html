@@ -5,15 +5,15 @@
 .ov[hidden]{display:none}.ov h2{border:0;margin:0;padding:0;font-size:1.7rem;color:#7a4b2a}
 .ov p{margin:0}.ov button{min-width:12em;padding:.6rem 1rem;border-radius:999px;font-weight:700;font-size:1.05rem}
 .ov .sub{background:#fff;color:#2f6fde;border:2px solid #2f6fde}.ov .x{background:#111}
-.ov .score{font-size:2.6rem;font-weight:800;color:#7a4b2a;line-height:1.1}
+.ov .rv{background:#e8507a}.ov .score{font-size:2.6rem;font-weight:800;color:#7a4b2a;line-height:1.1}
 .mute{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.8);color:#333;border-radius:999px;padding:.2rem .55rem;font-size:1rem}
 </style>
 <div class="game" id="game">
 <canvas id="cv"></canvas>
 <button class="mute" id="mute" aria-label="音のオン・オフ">🔊</button>
 <div class="ov" id="title">
-<h2>まるもちタワー</h2>
-<p>ゆれる おもちを タップで落として<br>どこまで高く積めるかな？</p>
+<h2 id="tTitle">まるもちタワー</h2>
+<p id="tLead">ゆれる おもちを タップで落として<br>どこまで高く積めるかな？</p>
 <p id="bestT"></p>
 <button id="bFree">あそぶ</button>
 <button class="sub" id="bDaily">今日のチャレンジ</button>
@@ -23,7 +23,9 @@
 <div class="score" id="oScore"></div>
 <p id="oMsg"></p>
 <p id="oBest"></p>
+<button class="rv" id="bRevive" hidden>▶ 広告を見て続ける</button>
 <button id="bRetry">もう一回</button>
+<button class="sub" id="bDaily2" hidden>今日のチャレンジ</button>
 <button class="x" id="bShare">結果をシェア</button>
 <button class="sub" id="bTop">タイトルへ</button>
 </div>
@@ -33,6 +35,28 @@
 const W=360,H=640,GROUND=90;
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),box=document.getElementById('game');
 const $=id=>document.getElementById(id);
+// --- 配信先（web=自サイト / crazygames）と言語 ---
+const PF=window.MOCHI_PLATFORM||'web',SDK=PF==='crazygames'&&window.CrazyGames?window.CrazyGames.SDK:null,PORTAL=PF!=='web',GDP=PF==='gamedistribution';
+const JA=!PORTAL||/^ja/i.test(navigator.language||'');
+const T=JA?{title:'まるもちタワー',lead:'ゆれる おもちを タップで落として<br>どこまで高く積めるかな？',play:'あそぶ',daily:'今日のチャレンジ',retry:'もう一回',share:'結果をシェア',top:'タイトルへ',revive:'▶ 広告を見て続ける',
+free:'フリープレイ',pts:n=>n+' 点',fell:'おもちが落ちちゃった…',fall2:'タワーがくずれた…',lv:n=>n+'段',rec:'🎉 自己ベスト更新！',best:n=>`ベスト ${n} 点`,bests:(b,d)=>`ベスト ${b} 点 ／ 今日のチャレンジ ${d} 点`,perfect:'ぴったり！',hint:'👆 タップで落とす！',dailyOf:d=>`今日のチャレンジ（${d}）`}
+:{title:'Mochi Tower',lead:'Tap to drop the swinging mochi.<br>How high can you stack?',play:'Play',daily:'Daily Challenge',retry:'Play again',share:'Share',top:'Title',revive:'▶ Watch ad to continue',
+free:'Free play',pts:n=>n+' pts',fell:'The mochi fell off…',fall2:'The tower toppled…',lv:n=>n+(n===1?' floor':' floors'),rec:'🎉 New best!',best:n=>`Best ${n} pts`,bests:(b,d)=>`Best ${b} / Today ${d}`,perfect:'Perfect!',hint:'👆 Tap to drop!',dailyOf:d=>`Daily Challenge (${d})`};
+[['tTitle','title'],['tLead','lead'],['bFree','play'],['bDaily','daily'],['bDaily2','daily'],['bRetry','retry'],['bShare','share'],['bTop','top'],['bRevive','revive']].forEach(([id,k])=>$(id).innerHTML=T[k]);
+if(PORTAL){$('bShare').hidden=true;$('bTop').hidden=!GDP;$('bDaily2').hidden=GDP}
+// SDK（ゲームサイト版だけ）。自サイト版では何もしない
+const gd=()=>GDP&&window.gdsdk&&typeof gdsdk.showAd==='function'?gdsdk:null;
+let gdReward=false;// GameDistribution：報酬はリワード広告を最後まで見たときだけ
+if(GDP)window.GD_EVENT=e=>{if(e.name==='SDK_GAME_PAUSE')adPause=true;else if(e.name==='SDK_GAME_START')adPause=false;else if(e.name==='SDK_REWARDED_WATCH_COMPLETE')gdReward=true};
+const sdkOK=()=>!!(SDK&&SDK.environment!=='disabled'&&SDK.environment!=='uninitialized');
+const canReward=()=>sdkOK()||!!gd();
+const plat={start(){if(sdkOK())try{SDK.game.gameplayStart()}catch(e){}},stop(){if(sdkOK())try{SDK.game.gameplayStop()}catch(e){}},happy(){if(sdkOK())try{SDK.game.happytime()}catch(e){}},
+sdkMute(){try{return sdkOK()&&SDK.game.settings.muteAudio}catch(e){return false}},
+ad(type,done,fail){const g=gd();if(g){adPause=true;gdReward=false;const fin=ok=>{adPause=false;ok?done():fail()};
+(type==='rewarded'?g.showAd('rewarded').then(()=>fin(gdReward),()=>fin(false)):g.showAd().then(()=>fin(true),()=>fin(true)));return}
+if(!sdkOK()){(type==='rewarded'?fail:done)();return}adPause=true;let ended=false;const end=ok=>{if(ended)return;ended=true;adPause=false;ok?done():fail()};
+try{SDK.ad.requestAd(type,{adStarted(){adPause=true},adFinished(){end(true)},adError(){end(type!=='rewarded')}})}catch(e){end(type!=='rewarded')}}};
+let adPause=false;
 function fit(){const r=box.getBoundingClientRect(),d=window.devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;ctx.setTransform(cv.width/W,0,0,cv.height/H,0,0);}
 addEventListener('resize',fit);fit();
 
@@ -48,7 +72,7 @@ const hash=str=>{let h=2166136261;for(const c of str){h^=c.charCodeAt(0);h=Math.
 let ac=null,muted=store.get('muted',false);
 $('mute').textContent=muted?'🔇':'🔊';
 $('mute').onclick=e=>{e.stopPropagation();muted=!muted;store.set('muted',muted);$('mute').textContent=muted?'🔇':'🔊'};
-function beep(f,dur=.08,type='sine',vol=.18,slide=0){if(muted)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur)}catch(e){}}
+function beep(f,dur=.08,type='sine',vol=.18,slide=0){if(muted||adPause||plat.sdkMute())return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur)}catch(e){}}
 
 // --- おもち ---
 const COLORS=[['#fffaf2','#efe2cf'],['#ffd9e4','#f3b5c7'],['#cfe8b8','#a8cf8a'],['#f6dfa0','#dcbc68'],['#fffaf2','#efe2cf']];
@@ -72,7 +96,7 @@ function newMochi(){const n=S.tower.length;const w=Math.round(78*(.82+rnd()*.38)
 return{w,h:Math.round(w*.62),col:COLORS[Math.floor(rnd()*COLORS.length)],phase:rnd()*Math.PI*2}}
 function start(m){mode=m;rnd=m==='daily'?rngFrom(hash('mochi'+today())):Math.random;
 S={tower:[{x:W/2,y:0,w:250,h:18,plate:1}],cur:null,fall:null,fallers:[],parts:[],texts:[],score:0,h:0,combo:0,cam:0,t:0,dead:false,shake:0};
-S.cur=newMochi();state='play';const r=box.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight)box.scrollIntoView({block:'center',behavior:'smooth'});$('title').hidden=true;$('over').hidden=true;beep(520,.1,'triangle',.15,1.5)}
+S.cur=newMochi();state='play';plat.start();const r=box.getBoundingClientRect();if(!PORTAL&&r.top<0||r.bottom>innerHeight)box.scrollIntoView({block:'center',behavior:'smooth'});$('title').hidden=true;$('over').hidden=true;beep(520,.1,'triangle',.15,1.5)}
 const top=()=>S.tower[S.tower.length-1];
 const topY=()=>{const t=top();return t.y+t.h};
 const level=()=>S.tower.length-1;
@@ -81,38 +105,44 @@ const sy=wy=>H-GROUND-(wy-S.cam);// ワールドY→画面Y
 const hangY=()=>150;
 
 function drop(){if(state!=='play'||S.fall||S.dead)return;const x=curX();
-S.fall={...S.cur,x,wy:H-GROUND-hangY()+S.cam,vy:0};S.cur=null;beep(380,.08,'triangle',.12,.7)}
+S.snap={tower:S.tower.map(o=>({...o,sq:0})),score:S.score,combo:S.combo,h:S.h};S.fall={...S.cur,x,wy:H-GROUND-hangY()+S.cam,vy:0};S.cur=null;beep(380,.08,'triangle',.12,.7)}
 function land(){const f=S.fall,t=top(),dx=f.x-t.x;S.fall=null;
 if(Math.abs(dx)>t.w/2*.98){// はみ出して落ちる
-S.fallers.push({...f,y:topY(),vx:Math.sign(dx)*60,vy:-60,rot:0,vr:Math.sign(dx)*3,face:1});return gameOver('おもちが落ちちゃった…')}
+S.fallers.push({...f,y:topY(),vx:Math.sign(dx)*60,vy:-60,rot:0,vr:Math.sign(dx)*3,face:1});return gameOver(T.fell)}
 let perfect=Math.abs(dx)<=5;if(perfect){f.x=t.x;S.combo++}else S.combo=0;
 const m={x:f.x,y:topY(),w:f.w,h:f.h,col:f.col,sq:.28,face:perfect?2:0};S.tower.push(m);S.h=level();
 let gain=1+(perfect?S.combo:0);S.score+=gain;
-if(perfect){beep(660+S.combo*80,.14,'sine',.2,1.3);S.texts.push({x:m.x,wy:m.y+m.h+20,s:S.combo>1?`ぴったり！×${S.combo}`:'ぴったり！',life:1});
+if(perfect){beep(660+S.combo*80,.14,'sine',.2,1.3);S.texts.push({x:m.x,wy:m.y+m.h+20,s:S.combo>1?`${T.perfect}×${S.combo}`:T.perfect,life:1});
 for(let i=0;i<14;i++)S.parts.push({x:m.x,wy:m.y+m.h/2,vx:(Math.random()-.5)*220,vy:Math.random()*200+40,life:.8,c:['#ffd34d','#ff8fb1','#8fd3ff'][i%3]})}
 else beep(260,.09,'sine',.18,.8);
 // ぐらつき判定：上に乗っている おもちの重心が支えからはみ出したら崩れる
 for(let i=S.tower.length-2;i>=0;i--){const above=S.tower.slice(i+1);const com=above.reduce((a,b)=>a+b.x*b.w*b.w,0)/above.reduce((a,b)=>a+b.w*b.w,0);
 if(Math.abs(com-S.tower[i].x)>S.tower[i].w/2){const fallen=S.tower.splice(i+1);const dir=Math.sign(com-S.tower[i].x);
-fallen.forEach((b,k)=>S.fallers.push({...b,vx:dir*(50+k*15),vy:-30,rot:0,vr:dir*(1.5+Math.random()*2),face:1}));return gameOver('タワーがくずれた…')}}
+fallen.forEach((b,k)=>S.fallers.push({...b,vx:dir*(50+k*15),vy:-30,rot:0,vr:dir*(1.5+Math.random()*2),face:1}));return gameOver(T.fall2)}}
 S.cur=newMochi()}
-function gameOver(msg){S.dead=true;S.shake=.4;beep(140,.4,'sawtooth',.15,.5);
+function gameOver(msg){S.dead=true;plat.stop();S.shake=.4;beep(140,.4,'sawtooth',.15,.5);
 const key=mode==='daily'?'daily_'+today():'best';const prev=store.get(key,0),rec=S.score>prev;if(rec)store.set(key,S.score);
 const total=store.get('plays',0)+1;store.set('plays',total);
-setTimeout(()=>{state='over';$('oMode').textContent=mode==='daily'?`今日のチャレンジ（${today()}）`:'フリープレイ';
-$('oScore').textContent=S.score+' 点';$('oMsg').textContent=`${msg}　${S.h}段`;
-$('oBest').textContent=rec&&prev>0?'🎉 自己ベスト更新！':`ベスト ${Math.max(prev,S.score)} 点`;$('over').hidden=false},900)}
+if(rec&&prev>0)plat.happy();
+setTimeout(()=>{state='over';$('oMode').textContent=mode==='daily'?T.dailyOf(today()):T.free;
+$('oScore').textContent=T.pts(S.score);$('oMsg').textContent=`${msg}　${T.lv(S.h)}`;
+$('oBest').textContent=rec&&prev>0?T.rec:T.best(Math.max(prev,S.score));$('bRevive').hidden=!(canReward()&&!S.revived&&S.h>=3);$('over').hidden=false},900)}
+// 広告を見たら1回だけ、崩れる前のタワーから続けられる
+function revive(){if(!S||S.revived||!S.snap)return;$('bRevive').hidden=true;
+plat.ad('rewarded',()=>{const z=S.snap;Object.assign(S,{tower:z.tower,score:z.score,combo:0,h:z.h,fallers:[],fall:null,dead:false,revived:true});S.cur=newMochi();state='play';$('over').hidden=true;plat.start()},()=>{})}
+// ゲームサイト版：やり直す前に広告（間隔はSDKが管理）
+const again=m=>{if(PORTAL&&(S||GDP))plat.ad('midgame',()=>start(m),()=>start(m));else start(m)};
 
 function share(){const txt=`まるもちタワーで ${S.score}点（${S.h}段）積んだよ🍡${mode==='daily'?`\n今日のチャレンジ ${today()}`:''}\n#まるもちタワー`;const url=location.href.split('#')[0];
 if(navigator.share){navigator.share({text:txt,url}).catch(()=>{})}else open('https://twitter.com/intent/tweet?text='+encodeURIComponent(txt)+'&url='+encodeURIComponent(url),'_blank','noopener')}
 
 // --- 入力 ---
-cv.addEventListener('pointerdown',e=>{e.preventDefault();drop()});
+cv.addEventListener('pointerdown',e=>{e.preventDefault();if(ac&&ac.state==='suspended')ac.resume();drop()});
 addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='Enter'){if(state==='play'){e.preventDefault();drop()}}});
-$('bFree').onclick=()=>start('free');$('bDaily').onclick=()=>start('daily');$('bRetry').onclick=()=>start(mode);$('bShare').onclick=share;
+$('bFree').onclick=()=>again('free');$('bDaily').onclick=()=>again('daily');$('bRetry').onclick=()=>again(mode);$('bDaily2').onclick=()=>again('daily');$('bRevive').onclick=revive;$('bShare').onclick=share;
 $('bTop').onclick=()=>{state='title';showTitle()};
 function showTitle(){$('over').hidden=true;$('title').hidden=false;const b=store.get('best',0),d=store.get('daily_'+today(),0);
-$('bestT').textContent=`ベスト ${b} 点 ／ 今日のチャレンジ ${d} 点`}
+$('bestT').textContent=T.bests(b,d)}
 
 // --- 描画 ---
 function sky(){const h=S?topY():0,k=Math.min(1,h/2400),k2=Math.min(1,Math.max(0,(h-2400)/2400));
@@ -142,10 +172,11 @@ S.parts.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life/.8);ctx.fillStyle=p.c;ctx.
 ctx.textAlign='center';S.texts.forEach(t=>{ctx.globalAlpha=Math.min(1,t.life*1.5);ctx.font='bold 22px system-ui,sans-serif';ctx.lineWidth=5;ctx.strokeStyle='#fff';ctx.strokeText(t.s,t.x,sy(t.wy));ctx.fillStyle='#e8507a';ctx.fillText(t.s,t.x,sy(t.wy))});ctx.globalAlpha=1;
 // スコア
 if(state==='play'){ctx.font='bold 44px system-ui,sans-serif';ctx.lineWidth=7;ctx.strokeStyle='rgba(255,255,255,.9)';ctx.strokeText(S.score,W/2,62);ctx.fillStyle='#7a4b2a';ctx.fillText(S.score,W/2,62);
-ctx.font='bold 14px system-ui,sans-serif';ctx.fillStyle='#5b3b22';ctx.fillText(`${S.h}段${mode==='daily'?'・今日のチャレンジ':''}`,W/2,84)}
+ctx.font='bold 14px system-ui,sans-serif';ctx.fillStyle='#5b3b22';ctx.fillText(`${T.lv(S.h)}${mode==='daily'?'・'+T.daily:''}`,W/2,84)}
+if(state==='play'&&S.h===0&&S.cur){const k=.6+.4*Math.sin(S.t*5);ctx.globalAlpha=k;ctx.font='bold 22px system-ui,sans-serif';ctx.lineWidth=6;ctx.strokeStyle='#fff';ctx.strokeText(T.hint,W/2,H-GROUND-200);ctx.fillStyle='#e8507a';ctx.fillText(T.hint,W/2,H-GROUND-200);ctx.globalAlpha=1}
 ctx.restore()}
 
-function update(dt){if(!S)return;S.t+=dt;S.shake=Math.max(0,S.shake-dt);
+function update(dt){if(!S||adPause)return;S.t+=dt;S.shake=Math.max(0,S.shake-dt);
 if(S.cur&&!S.dead){const n=level();S.cur.phase+=dt*Math.min(4.2,1.7+n*.07)}
 if(S.fall){S.fall.vy+=2600*dt;S.fall.wy-=S.fall.vy*dt;if(S.fall.wy<=topY()){S.fall.wy=topY();land()}}
 S.tower.forEach(m=>{if(m.sq){m.sq*=Math.pow(.0005,dt);if(Math.abs(m.sq)<.005)m.sq=0}});
@@ -154,7 +185,8 @@ S.parts.forEach(p=>{p.vy-=500*dt;p.x+=p.vx*dt;p.wy+=p.vy*dt;p.life-=dt});S.parts
 S.texts.forEach(t=>{t.wy+=40*dt;t.life-=dt});S.texts=S.texts.filter(t=>t.life>0);
 const target=Math.max(0,topY()-260);S.cam+=(target-S.cam)*Math.min(1,dt*4)}
 function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;update(dt);render();requestAnimationFrame(loop)}
-showTitle();requestAnimationFrame(loop);
+requestAnimationFrame(loop);
+if(PORTAL&&!GDP){$('title').hidden=true;(async()=>{try{if(SDK){await SDK.init()}}catch(e){}start('free')})()}else showTitle();
 if(location.hash==='#debug')window.__m=()=>({state,x:S&&S.cur?curX():null,top:S?top().x:null,score:S&&S.score,lv:S&&level(),falling:!!(S&&S.fall)});
 })();
 </script>
