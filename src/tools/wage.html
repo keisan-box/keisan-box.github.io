@@ -1,0 +1,24 @@
+<div class="tool">
+<label>金額 <input id="v" type="number" value="1200">円</label>
+<label>入力した金額は <select id="k"><option value="h">時給</option><option value="d">日給</option><option value="m">月給</option><option value="y">年収</option></select></label>
+<label>1日の労働時間 <input id="hh" type="number" value="8" step="0.5">時間</label>
+<label>1か月の勤務日数 <input id="dd" type="number" value="20" step="0.5">日</label>
+<label>賞与（月給の何か月分／年） <input id="b" type="number" value="0" step="0.1">か月</label>
+<table class="res"><tr><th>時給</th><td id="rh"></td></tr><tr><th>日給</th><td id="rd"></td></tr><tr><th>月給</th><td id="rm"></td></tr><tr><th>年収（賞与込み）</th><td id="ry"></td></tr><tr><th>年間労働時間</th><td id="rt"></td></tr></table>
+</div>
+<script>
+function u(){const v=+$('v').value,k=$('k').value,h=+$('hh').value,d=+$('dd').value,b=+$('b').value;
+const ids=['rh','rd','rm','ry','rt'];
+if(!(v>0&&h>0&&d>0&&b>=0)){ids.forEach(i=>$(i).textContent='-');return;}
+const m=k==='h'?v*h*d:k==='d'?v*d:k==='m'?v:v/(12+b);
+$('rh').textContent=yen(m/(h*d));$('rd').textContent=yen(m/d);$('rm').textContent=yen(m);$('ry').textContent=yen(m*(12+b));
+$('rt').textContent=(Math.round(h*d*12*10)/10).toLocaleString()+'時間';}
+['v','k','hh','dd','b'].forEach(i=>$(i).addEventListener('input',u));u();
+</script>
+<h2>使い方</h2>
+<p>金額を入力し、それが「時給・日給・月給・年収」のどれなのかを選んでください。1日の労働時間と1か月の勤務日数を入れると、ほかの3つの単位に自動で換算します。ボーナス（賞与）がある場合は、月給の何か月分が年間で支給されるかを入れると年収に含めて計算します。アルバイト・パートの時給から月収や年収の目安を知りたいとき、正社員の月給や年収を時給に直して比較したいとき、転職先の条件を比べたいときなどに便利です。</p>
+<h2>計算式</h2>
+<p>月給 = 時給 × 1日の労働時間 × 1か月の勤務日数<br>日給 = 月給 ÷ 1か月の勤務日数<br>年収 = 月給 × （12 ＋ 賞与の月数）<br>年収から逆算するときは、月給 = 年収 ÷ （12 ＋ 賞与の月数）、時給 = 月給 ÷ （1日の労働時間 × 勤務日数）です。</p>
+<p>例：時給1,200円・1日8時間・月20日勤務なら、日給は1,200×8＝9,600円、月給は9,600×20＝192,000円、賞与なしの年収は192,000×12＝2,304,000円です。</p>
+<h2>計算するときの注意点</h2>
+<p>ここで計算する金額はすべて税金や社会保険料を引く前の「額面」です。実際の手取りは、所得税・住民税・健康保険料・厚生年金保険料・雇用保険料などが差し引かれるため、額面のおよそ75〜85％が目安になります。残業代・深夜手当・通勤手当などは含まれないので、必要に応じて金額に加えてください。正社員の所定労働日数は月20〜22日、年間休日120日の会社なら月平均約20.4日が一般的な目安です。また、パートやアルバイトでは年収が「103万円」「106万円」「130万円」などのいわゆる年収の壁を超えるかどうかで扶養や社会保険の扱いが変わることがあるため、年収の目安を確認するときにもご利用ください。</p>
