@@ -10,8 +10,8 @@ SDKS = {'crazygames': '<script src="https://sdk.crazygames.com/crazygames-sdk-v3
         'gamedistribution': '<script>window.GD_OPTIONS={gameId:%r,onEvent:function(e){window.GD_EVENT&&window.GD_EVENT(e)}};'
                             '(function(d,s,id){var js,f=d.getElementsByTagName(s)[0];if(d.getElementById(id))return;js=d.createElement(s);js.id=id;'
                             'js.src="https://html5.api.gamedistribution.com/main.min.js";f.parentNode.insertBefore(js,f)})(document,"script","gamedistribution-jssdk");</script>'}
-GAMES = {'mochi-tower': 'Mochi Tower', 'mochi-pound': 'Mochi Pound'}
-BG = {'mochi-tower': 'linear-gradient(#8ccdff,#d7f0ff)', 'mochi-pound': 'linear-gradient(#ffe2b8,#d9c48f)'}  # ゲームの左右に見える背景
+GAMES = {'mochi-tower': 'Mochi Tower', 'mochi-pound': 'Mochi Pound', 'wagashi-drop': 'Wagashi Drop'}
+BG = {'mochi-tower': 'linear-gradient(#8ccdff,#d7f0ff)', 'mochi-pound': 'linear-gradient(#ffe2b8,#d9c48f)', 'wagashi-drop': 'linear-gradient(#24406e,#f7e7c8 30%,#ead2a4)'}  # ゲームの左右に見える背景
 
 def build(platform):
     for slug, title in GAMES.items():
