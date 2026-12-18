@@ -291,7 +291,9 @@ function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;update(dt);re
 requestAnimationFrame(loop);
 if(PORTAL&&!GDP){$('title').hidden=true;(async()=>{try{if(SDK){await SDK.init()}}catch(e){}start('free')})()}else showTitle();
 if(location.hash==='#debug'){window.__m=()=>({state,score:S&&S.score,n:S&&S.balls.length,maxT:S&&S.maxT,cur:S&&S.cur,cool:S&&S.cool,
-balls:S?S.balls.map(b=>({t:b.t,x:Math.round(b.x),y:Math.round(b.y),r:b.r})):[]});window.__drop=x=>{if(S){S.aim=x;drop()}}}
+balls:S?S.balls.map(b=>({t:b.t,x:Math.round(b.x),y:Math.round(b.y),r:b.r})):[]});window.__drop=x=>{if(S){S.aim=x;drop()}};
+// カバー画像づくり用：タイトル画面の飾りを好きな並びにする
+window.__scene=a=>{S={balls:[]};a.forEach(([t,x,y])=>addBall(t,x,y));for(let i=0;i<1200;i++)physics(1/240);DEMO=S.balls;S=null}}
 })();
 </script>
 <h2>遊び方</h2>
